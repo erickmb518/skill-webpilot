@@ -107,6 +107,12 @@ class BrowserEngine:
             raise PilotError("SITE_UNREACHABLE", f"A página '{url[:200]}' não abriu.",
                              f"O navegador não conseguiu carregar a página ({type(exc).__name__}).",
                              "Confira o endereço e aumente o tempo limite nas opções, se o site for lento.") from None
+        if response is not None and response.status in (401, 403, 429):
+            raise PilotError("SITE_REFUSED", f"O site '{url[:200]}' recusou o acesso (erro {response.status}).",
+                             "O site bloqueia acessos vindos do servidor do Web Pilot (proteção contra robôs ou "
+                             "bloqueio de rede). Abrir no seu navegador pode funcionar e aqui não.",
+                             "Peça ao responsável pelo site que libere o acesso automatizado a partir deste "
+                             "servidor; o Web Pilot não contorna bloqueios de sites.")
         if response is not None and response.status >= 400:
             raise PilotError("SITE_UNREACHABLE", f"A página '{url[:200]}' respondeu com erro {response.status}.",
                              "O site recusou o pedido ou a página não existe.", "Confira o endereço no navegador.")

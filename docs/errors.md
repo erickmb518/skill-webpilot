@@ -9,6 +9,15 @@ começa com o número e o nome do passo.
 O endereço é interno, de rede privada, da própria máquina, tem usuário e senha embutidos ou não é http/https.
 Como corrigir: use um endereço público da internet (`https://...`).
 
+## SITE_REFUSED
+
+O site respondeu 401, 403 ou 429 ao navegador do Web Pilot: ele bloqueia acessos automatizados ou vindos da rede
+do servidor (proteções como Akamai e Cloudflare fazem isso com endereços de datacenter). No seu navegador a página
+pode abrir normalmente. O Web Pilot não contorna esses bloqueios.
+
+Como corrigir: peça ao responsável pelo site que libere o acesso automatizado a partir do servidor do plugin, ou use
+um site que permita automação.
+
 ## SITE_UNREACHABLE
 O site não foi encontrado, não respondeu, respondeu com erro (4xx/5xx) ou redirecionou demais.
 Como corrigir: confira o endereço no navegador e se o site está no ar; aumente o Tempo Limite se o site for lento.

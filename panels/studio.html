@@ -50,6 +50,7 @@
   <p>Abra a página num navegador ao vivo, clique e digite nela, e cada ação vira um passo da rotina. O Coach também
      pode conduzir esta mesma tela pela conversa.</p>
   <div class="row"><input id="startUrl" placeholder="https://site.com.br/pagina"><button class="primary" id="openBtn">Abrir Estúdio</button></div>
+  <div id="startMsg" class="msg" style="margin:10px 0 0"></div>
   <div class="row" id="replayRow" hidden><label><input type="checkbox" id="replay" checked> Reproduzir os passos atuais da rotina</label></div>
 </div>
 <div id="detached" class="detached" hidden>
@@ -150,7 +151,9 @@
     new ResizeObserver(resize).observe(document.body);
   }
   const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
-  function say(text, ok = true) { $("msg").className = "msg " + (ok ? "ok" : "err"); $("msg").textContent = text || ""; }
+  function say(text, ok = true) {  // the start screen has its own line: an error opening the studio must show there
+    for (const id of ["msg", "startMsg"]) { $(id).className = "msg " + (ok ? "ok" : "err"); $(id).textContent = text || ""; }
+  }
   function fail(body) { say([body.what || body.message, body.why && "Por quê: " + body.why, body.fix && "Como corrigir: " + body.fix].filter(Boolean).join(" "), false); }
 
   async function api(path, body) {

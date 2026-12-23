@@ -1,5 +1,12 @@
 # Histórico de versões — Web Pilot
 
+## 0.3.6 — 2026-12-23
+
+- **Erro ao abrir o Estúdio aparece na tela:** a tela de início não mostrava a mensagem de erro (o botão parecia não
+  fazer nada).
+- **Site que recusa o acesso:** respostas 401, 403 e 429 do navegador viram `SITE_REFUSED`, que explica que o site
+  bloqueia acessos automatizados vindos do servidor e que o Web Pilot não contorna bloqueios.
+
 ## 0.3.5 — 2026-12-23
 
 - **Tela nunca toda branca:** a rolagem prevista que não se confirma em 1,5 s é descartada, todo pedido do painel tem
