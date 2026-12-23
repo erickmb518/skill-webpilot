@@ -1,7 +1,7 @@
 {
   "contract_version": "1.4",
   "id": "web-pilot",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "name": {
     "pt-BR": "Web Pilot",
     "en": "Web Pilot"

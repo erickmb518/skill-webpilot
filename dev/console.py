@@ -156,7 +156,8 @@ class Console:
         headers = {k: v for k, v in request.headers.items() if k.lower() in ("authorization", "content-type",
                    "access-control-request-method", "access-control-request-headers", "origin")}
         client = httpx.AsyncClient(timeout=httpx.Timeout(60, read=None))
-        upstream = client.build_request(request.method, f"{self.plugin_url}/{request.path_params['path']}",
+        query = f"?{request.url.query}" if request.url.query else ""  # live?after=N must reach the plugin
+        upstream = client.build_request(request.method, f"{self.plugin_url}/{request.path_params['path']}{query}",
                                         headers=headers, content=await request.body())
         res = await client.send(upstream, stream=True)
         keep = {k: v for k, v in res.headers.items() if k.lower() in ("content-type", "cache-control",

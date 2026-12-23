@@ -136,11 +136,18 @@
     }
   });
   if (isWindow) window.opener.postMessage({type: "studio:hello"}, "*");
-  function resize() {
+  let lastHeight = 0;
+  function resize() {  // the frame takes the height of what is shown: no scroll bar inside the panel
     if (isWindow || parent === window) return;
-    let height = $("live").hidden ? ($("detached").hidden ? 260 : 160) : 860;
-    if (!$("live").hidden && document.body.classList.contains("full")) height = Math.min(2000, Math.round(innerWidth * 900 / 1366) + 120);
+    const css = getComputedStyle(document.body);
+    const height = Math.max(120, Math.min(2000, Math.ceil(document.body.offsetHeight + parseFloat(css.marginTop) + parseFloat(css.marginBottom))));
+    if (Math.abs(height - lastHeight) < 2) return;
+    lastHeight = height;
     parent.postMessage({type: "nexstudio:resize", height}, "*");
+  }
+  if (!isWindow && parent !== window) {
+    document.documentElement.style.overflow = "hidden";
+    new ResizeObserver(resize).observe(document.body);
   }
   const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
   function say(text, ok = true) { $("msg").className = "msg " + (ok ? "ok" : "err"); $("msg").textContent = text || ""; }
@@ -431,7 +438,6 @@
   };
   $("focusPopBtn").onclick = () => popup && popup.focus();
   $("reattachBtn").onclick = () => { if (popup) popup.close(); popup = null; refreshState(); };
-  window.addEventListener("resize", () => { if (document.body.classList.contains("full")) resize(); });
   streamLoop();
 })();
 </script>

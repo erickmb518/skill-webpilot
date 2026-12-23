@@ -1,5 +1,13 @@
 # Histórico de versões — Web Pilot
 
+## 0.3.4 — 2026-12-23
+
+- **Painel sem barra de rolagem:** a moldura do Estúdio passa a ter a altura do que está na tela (tela do navegador,
+  passos, cartões) e acompanha quando isso muda.
+- **Console:** o proxy do plugin não repassava a consulta (`?after=N`), então a tela era baixada de novo a cada
+  0,3 s mesmo sem mudança. Isso enchia a conexão e causava a demora e a faixa branca. No nexStudio, que não usa
+  esse proxy, isso não acontecia.
+
 ## 0.3.3 — 2026-12-23
 
 - **Rolagem dentro da página:** cada imagem traz a posição da rolagem e a altura da página, e a resposta imediata para no
