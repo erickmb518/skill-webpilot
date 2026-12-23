@@ -1,7 +1,7 @@
 {
   "contract_version": "1.4",
   "id": "web-pilot",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "name": {
     "pt-BR": "Web Pilot",
     "en": "Web Pilot"
@@ -58,8 +58,20 @@
         "en": "Company Proxy"
       },
       "description": {
-        "pt-BR": "Opcional. Endereço do proxy da rede da sua empresa (http://usuario:senha@proxy.empresa.com.br:3128), para sites que só aceitam essa rede. A navegação inteira passa por ele.",
-        "en": "Optional. Your company network proxy, for sites that accept only that network."
+        "pt-BR": "Opcional. Endereço do proxy da rede da sua empresa, com o seu usuário se ele pedir (http://joao.silva@proxy.empresa.com.br:3128), para sites que só aceitam essa rede.",
+        "en": "Optional. Your company network proxy (with your user if it asks), for sites that accept only that network."
+      },
+      "required": false
+    },
+    {
+      "name": "WEB_PROXY_PASSWORD",
+      "label": {
+        "pt-BR": "Senha do Proxy",
+        "en": "Proxy Password"
+      },
+      "description": {
+        "pt-BR": "Opcional. Sua senha no proxy da empresa, como você digita (sem códigos). Nunca aparece no histórico nem no resultado.",
+        "en": "Optional. Your company proxy password, as typed; never shown."
       },
       "required": false
     },

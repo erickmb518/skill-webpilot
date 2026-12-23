@@ -44,6 +44,22 @@ def test_parse_proxy_and_never_echo_the_password() -> None:
         assert err.value.code == "INVALID_PROXY" and "segredo" not in str(err.value.as_answer())
 
 
+def test_password_field_goes_as_typed() -> None:
+    async def no_check(proxy: Proxy) -> None:
+        return None
+
+    keys = {"WEB_PROXY": "http://joao@cbr@proxy.empresa.com.br:8080", "WEB_PROXY_PASSWORD": "Cbr@2026#/:"}
+    proxy = asyncio.run(proxy_from(keys.get, check=no_check))
+    assert (proxy.username, proxy.password) == ("joao@cbr", "Cbr@2026#/:")
+    assert proxy.for_http() == "http://joao%40cbr:Cbr%402026%23%2F%3A@proxy.empresa.com.br:8080"
+    written = {"WEB_PROXY": "http://joao:antiga@proxy.empresa.com.br:8080", "WEB_PROXY_PASSWORD": "nova"}
+    assert asyncio.run(proxy_from(written.get, check=no_check)).password == "nova"  # the field wins
+    for bad in ({"WEB_PROXY_PASSWORD": "segredo"}, {"WEB_PROXY": "proxy.empresa.com.br", "WEB_PROXY_PASSWORD": "segredo"}):
+        with pytest.raises(PilotError) as err:
+            asyncio.run(proxy_from(bad.get, check=no_check))
+        assert err.value.code == "INVALID_PROXY" and "segredo" not in str(err.value.as_answer())
+
+
 def test_proxy_must_be_a_public_address() -> None:
     with pytest.raises(PilotError) as err:
         asyncio.run(proxy_from({"WEB_PROXY": "http://u:p@127.0.0.1:3128"}.get))

@@ -14,8 +14,10 @@ Como corrigir: use um endereço público da internet (`https://...`).
 A chave `WEB_PROXY` não tem o formato de um proxy: só `http://` e `https://`, com porta entre 1 e 65535 e sem
 caminho. A mensagem nunca repete o valor, porque ele pode ter a senha.
 
-Como corrigir: escreva no formato `http://usuario:senha@proxy.suaempresa.com.br:3128` (usuário e senha são
-opcionais) ou apague a chave para navegar sem proxy.
+Também acontece com Senha do Proxy sem o endereço, ou sem o usuário no endereço.
+
+Como corrigir: em Proxy da Empresa escreva `http://usuario@proxy.suaempresa.com.br:3128` (usuário só se o proxy
+pedir) e a senha em Senha do Proxy, como você digita; ou apague as chaves para navegar sem proxy.
 
 ## PROXY_NOT_ALLOWED
 
@@ -29,7 +31,7 @@ Como corrigir: use o endereço público do proxy da empresa, o mesmo que funcion
 A navegação não passou pelo proxy: ele não respondeu, recusou a conexão ou recusou o usuário e a senha (erro 407).
 O Web Pilot nunca acessa o site direto quando o proxy falha.
 
-Como corrigir: confira se o proxy está no ar e se o usuário e a senha de `WEB_PROXY` estão certos. Para navegar
+Como corrigir: confira se o proxy está no ar e se o usuário no endereço e a Senha do Proxy estão certos. Para navegar
 sem proxy, apague a chave.
 
 ## SITE_REFUSED

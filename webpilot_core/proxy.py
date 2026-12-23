@@ -2,8 +2,10 @@
 """
 webpilot_core/proxy.py - Company proxy for the navigation, from the person's key ``WEB_PROXY``.
 
-Some sites accept only the company's network. With ``WEB_PROXY`` set (``http://user:password@proxy.company:3128``),
-both engines leave through that proxy; without it nothing changes. The proxy itself must be a public address (the
+Some sites accept only the company's network. With ``WEB_PROXY`` set (``http://proxy.company:3128``), both engines
+leave through that proxy; without it nothing changes. The proxy user goes in the address (``http://joao@host:port``;
+the last ``@`` splits it, so an ``@`` in the user works) and the password in ``WEB_PROXY_PASSWORD`` as typed, with no
+URL encoding (nexStudio allows five personal keys per plugin, so there is no separate user key). The proxy itself must be a public address (the
 guard that keeps routines away from internal addresses applies to it too), and its user and password never appear in
 messages, logs or results. Destinations are still checked, but through a proxy the final name lookup is the proxy's:
 the company proxy should refuse internal destinations on its side.
@@ -11,7 +13,7 @@ the company proxy should refuse internal destinations on its side.
 This is routing through a network the company controls, not a way around a site's protection: there is no rotation
 and nothing hides that the browser is automated.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Callable, Dict, Optional
 from urllib.parse import quote, unquote, urlsplit
 
@@ -19,6 +21,7 @@ from webpilot_core.errors import PilotError
 from webpilot_core.safe_http import resolve_public_async
 
 PROXY_SECRET = "WEB_PROXY"
+PASSWORD_SECRET = "WEB_PROXY_PASSWORD"
 SCHEMES = ("http", "https")
 
 
@@ -57,7 +60,8 @@ class Proxy:
 
 def _invalid(why: str) -> PilotError:
     return PilotError("INVALID_PROXY", "O proxy configurado em WEB_PROXY não é válido.", why,
-                      "Use o formato http://usuario:senha@proxy.suaempresa.com.br:3128 (usuário e senha opcionais).")
+                      "Em Proxy da Empresa escreva http://usuario@proxy.suaempresa.com.br:3128 (usuário só se o proxy "
+                      "pedir) e a senha no campo Senha do Proxy, como você digita.")
 
 
 def parse_proxy(value: str) -> Optional[Proxy]:
@@ -98,20 +102,31 @@ async def _public(proxy: Proxy) -> None:
 
 async def proxy_from(secret: Optional[Callable[[str], str]], check: Callable[[Proxy], Any] = _public) -> Optional[Proxy]:
     """
-    The person's proxy, checked; ``None`` when ``WEB_PROXY`` is not set.
+    The person's proxy, checked; ``None`` when ``WEB_PROXY`` is not set. ``WEB_PROXY_PASSWORD`` gives the password
+    as typed.
 
     @pattern Factory / Guard
     @governedBy AGENTS.md#segurança
     @preExecution ``secret`` reads the person's keys of this call.
     @postExecution ``Proxy`` pointing to a public address, or ``PilotError``.
     """
-    try:
-        value = secret(PROXY_SECRET) if secret else ""
-    except Exception:  # noqa: BLE001 - key not sent in this call
-        value = ""
-    proxy = parse_proxy(value or "")
-    if proxy is not None:
-        await check(proxy)
+    def read(name: str) -> str:
+        try:
+            return str((secret(name) if secret else "") or "")
+        except Exception:  # noqa: BLE001 - key not sent in this call
+            return ""
+
+    proxy = parse_proxy(read(PROXY_SECRET))
+    password = read(PASSWORD_SECRET)
+    if proxy is None:
+        if password:
+            raise _invalid("Há senha do proxy, mas falta o endereço do proxy em Proxy da Empresa.")
+        return None
+    if password:
+        if not proxy.username:
+            raise _invalid("Há senha do proxy, mas falta o usuário no endereço (http://usuario@proxy:porta).")
+        proxy = replace(proxy, password=password)  # the password field wins over one written in the address
+    await check(proxy)
     return proxy
 
 
@@ -119,5 +134,6 @@ def proxy_failure(proxy: Proxy, detail: str) -> PilotError:
     """The navigation could not go through the proxy (down, wrong password, refused)."""
     return PilotError("PROXY_FAILED", f"A navegação não passou pelo proxy {proxy.label}.",
                       f"O proxy não respondeu ou recusou a conexão ({detail}).",
-                      "Confira se o proxy está no ar e se o usuário e a senha de WEB_PROXY estão certos. Sem o "
-                      "proxy, apague a chave WEB_PROXY: o Web Pilot não acessa sem ele por conta própria.")
+                      "Confira se o proxy está no ar e se o usuário no endereço e a Senha do Proxy estão certos. Para "
+                      "navegar sem proxy, apague a chave Proxy da Empresa: o Web Pilot não acessa sem ele por conta "
+                      "própria.")

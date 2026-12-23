@@ -196,7 +196,7 @@ def secret(name, pt, en, dpt, den, url=None):
     return item
 
 manifest = {
-    "contract_version": "1.4", "id": "web-pilot", "version": "0.4.0",
+    "contract_version": "1.4", "id": "web-pilot", "version": "0.4.1",
     "name": L("Web Pilot"),
     "description": L("Rotinas de navegação e coleta de dados em sites: abrir páginas, preencher, clicar e extrair textos, tabelas e listas.",
                      "Web navigation and data collection routines: open pages, fill, click and extract texts, tables and lists."),
@@ -208,7 +208,8 @@ manifest = {
     "user_secrets": [
         secret("SITE_USER", "Usuário do Site", "Site User", "Seu usuário no site que a rotina acessa. Vai só no passo Preencher, como {{secrets.SITE_USER}}.", "Your user on the site the routine opens."),
         secret("SITE_PASSWORD", "Senha do Site", "Site Password", "Sua senha no site que a rotina acessa. Nunca aparece no histórico nem no resultado.", "Your password on the site; never shown in history or results."),
-        secret("WEB_PROXY", "Proxy da Empresa", "Company Proxy", "Opcional. Endereço do proxy da rede da sua empresa (http://usuario:senha@proxy.empresa.com.br:3128), para sites que só aceitam essa rede. A navegação inteira passa por ele.", "Optional. Your company network proxy, for sites that accept only that network."),
+        secret("WEB_PROXY", "Proxy da Empresa", "Company Proxy", "Opcional. Endereço do proxy da rede da sua empresa, com o seu usuário se ele pedir (http://joao.silva@proxy.empresa.com.br:3128), para sites que só aceitam essa rede.", "Optional. Your company network proxy (with your user if it asks), for sites that accept only that network."),
+        secret("WEB_PROXY_PASSWORD", "Senha do Proxy", "Proxy Password", "Opcional. Sua senha no proxy da empresa, como você digita (sem códigos). Nunca aparece no histórico nem no resultado.", "Optional. Your company proxy password, as typed; never shown."),
         secret("GOOGLE_API_KEY", "Chave Gemini", "Gemini Key", "Sua chave do Google AI Studio, usada só em Sugerir Passos. O consumo fica na sua conta.", "Your Google AI Studio key, used only to suggest steps.", "https://aistudio.google.com/apikey"),
     ],
     "custom_panels": [{

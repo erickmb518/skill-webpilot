@@ -1,5 +1,11 @@
 # Histórico de versões — Web Pilot
 
+## 0.4.1 — 2026-12-23
+
+- **Senha do proxy em campo próprio:** Senha do Proxy (`WEB_PROXY_PASSWORD`), digitada como é, sem códigos para
+  caracteres especiais; vale mais que uma senha escrita no endereço. O usuário vai no endereço
+  (`http://joao.silva@proxy:porta`; `@` no usuário funciona). O contrato aceita até cinco chaves pessoais.
+
 ## 0.4.0 — 2026-12-23
 
 - **Proxy da empresa:** nova chave pessoal opcional `WEB_PROXY` (Proxy da Empresa). Execuções, Estúdio e ferramentas

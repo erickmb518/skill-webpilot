@@ -105,8 +105,11 @@ rotinas com motor Navegador falham com `BROWSER_NOT_CONFIGURED`; as rotinas com 
 ## Proxy da empresa
 
 Alguns sites só aceitam acessos vindos da rede da empresa. Com a chave pessoal **Proxy da Empresa** (`WEB_PROXY`,
-por exemplo `http://usuario:senha@proxy.empresa.com.br:3128`), toda a navegação passa por esse proxy: execuções,
-Estúdio e as ferramentas de inspeção, nos dois motores. Sem a chave, nada muda.
+por exemplo `http://proxy.empresa.com.br:3128`), toda a navegação passa por esse proxy: execuções, Estúdio e as
+ferramentas de inspeção, nos dois motores. Sem a chave, nada muda. Se o proxy pede login, ponha o usuário no
+endereço (`http://joao.silva@proxy.empresa.com.br:3128`) e a senha em **Senha do Proxy** (`WEB_PROXY_PASSWORD`),
+como você digita, sem códigos. O nexStudio aceita até cinco chaves pessoais por plugin, por isso o usuário não tem
+campo próprio.
 
 - O proxy precisa ser um endereço público, e usuário e senha nunca aparecem em mensagens, histórico ou resultado.
 - Se o proxy falhar, a execução para com o erro `PROXY_FAILED`. O Web Pilot não tenta o acesso direto.
