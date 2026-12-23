@@ -39,7 +39,8 @@ A pessoa pode clicar no painel ao mesmo tempo: leia a tela de novo (`look`) ante
 - Login do site: nunca peça usuário ou senha na conversa e nunca escreva login no passo. Peça para a pessoa criar
   os parâmetros de entrada (ex.: `usuario`, `senha`, com o exemplo) e use `{{params.usuario}}` / `{{params.senha}}`.
   Senha digitada que não é parâmetro não é gravada (`PASSWORD_NEEDS_PARAM`).
-- Captcha de imagem: no Estúdio, teste `solve_captcha` com `webpilot_studio_extract` (seletor da imagem, `service`
+- Captcha de imagem: no Estúdio, prefira `webpilot_studio_act` com `fill` no campo do captcha e
+  `value_from: captcha` (grava os dois passos). Ou teste `solve_captcha` com `webpilot_studio_extract` (seletor da imagem, `service`
   `padrao` ou outro que a pessoa pedir, `save_as: captcha`), adicione e depois preencha o campo com
   `{{vars.captcha}}`. Não tente resolver reCAPTCHA ou hCaptcha.
 - Valores que mudam a cada execução viram parâmetros (`params`) e entram como `{{params.nome}}`.

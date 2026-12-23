@@ -83,9 +83,10 @@ def register(skill: Any) -> None:
                                                 ge=1, le=500)] = None,
         selector: Annotated[str, Field(description="Seletor CSS (em vez do número).", max_length=500)] = "",
         value: Annotated[str, Field(description="Texto para Preencher ou opção para Escolher.", max_length=2000)] = "",
-        value_from: Annotated[Literal["typed", "param"], Field(
+        value_from: Annotated[Literal["typed", "param", "captcha"], Field(
             description="typed grava o texto (igual ao exemplo de um parâmetro, grava o parâmetro); param grava "
-                        "{{params.<param>}} e, sem value, digita o exemplo dele. Login e senha: sempre param.")] = "typed",
+                        "{{params.<param>}} e, sem value, digita o exemplo dele. Login e senha: sempre param. captcha (fill no campo do captcha): "
+                        "lê a imagem ao lado, preenche e grava Resolver Captcha + Preencher.")] = "typed",
         param: Annotated[str, Field(description="Nome do parâmetro quando value_from=param.", max_length=32)] = "",
         key: Annotated[str, Field(description="Tecla para press (Enter, Tab...).", max_length=40)] = "",
         amount: Annotated[int, Field(description="Pixels para scroll (negativo sobe).", ge=-20000, le=20000)] = 0,

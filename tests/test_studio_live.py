@@ -87,3 +87,33 @@ def test_picking_the_captcha_image_proposes_and_tries_the_step(monkeypatch) -> N
         await store.close(key)
 
     asyncio.run(scenario())
+
+
+def test_fill_as_captcha_solves_the_image_next_to_the_field(monkeypatch) -> None:
+    from webpilot_core import captcha
+    from webpilot_core.studio import actions
+    from webpilot_core.studio.service import open_studio
+    from webpilot_core.studio.session import store
+
+    async def fake_solve(image: bytes, service: str, secret=None, **_kw):
+        assert image.startswith(b"\x89PNG")
+        return {"text": "ANJUSZ", "service": "webhook"}
+
+    monkeypatch.setattr(captcha, "solve", fake_solve)
+    pixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+    page = (f"<html><body><form><img src='data:image/png;base64,{pixel}' style='width:120px;height:40px'>"
+            "<input id='captchaPanel:captcha'></form></body></html>")
+
+    async def scenario() -> None:
+        key = ("teste", "captcha-fill")
+        await open_studio(key, data_url(page))
+        session = await store.get(key)
+        req = actions.StudioAction(action="fill", selector="[id='captchaPanel:captcha']", value_from="captcha")
+        out = await actions.perform(session, req)
+        assert "2 passos" in out["message"]
+        assert [s["action"] for s in session.steps[-2:]] == ["solve_captcha", "fill"]
+        assert session.steps[-1]["value"] == "{{vars.captcha}}"
+        assert await session.page.input_value("[id='captchaPanel:captcha']") == "ANJUSZ"
+        await store.close(key)
+
+    asyncio.run(scenario())

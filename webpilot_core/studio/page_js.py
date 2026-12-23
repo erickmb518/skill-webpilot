@@ -138,3 +138,20 @@ NEXT_AT = "([x, y]) => {" + _HELPERS + r"""
   const el = hit && (hit.closest('a,button,[role=button],[role=link]') || hit);
   return el ? {selector: cssPath(el), text: textOf(el)} : null;
 }"""
+
+CAPTCHA_NEAR = "(field) => {" + _HELPERS + r"""
+  const input = document.querySelector(field);
+  if (!input) return null;
+  const box = input.getBoundingClientRect();
+  const hint = (e) => [e.id, e.className, e.getAttribute('src'), e.getAttribute('alt'), e.getAttribute('name')].join(' ');
+  const shown = [...document.querySelectorAll('img, canvas')].filter((e) => {
+    const r = e.getBoundingClientRect(); return r.width >= 20 && r.height >= 10;
+  });
+  const far = (e) => { const r = e.getBoundingClientRect();
+    return Math.hypot(r.left + r.width / 2 - (box.left + box.width / 2), r.top + r.height / 2 - (box.top + box.height / 2)); };
+  const named = shown.filter((e) => /captcha/i.test(hint(e))).sort((a, b) => far(a) - far(b));
+  const form = input.closest('form');
+  const near = shown.filter((e) => (!form || form.contains(e)) && far(e) < 250).sort((a, b) => far(a) - far(b));
+  const found = named[0] || near[0];
+  return found ? cssPath(found) : null;
+}"""

@@ -108,8 +108,10 @@ rotinas com motor Navegador falham com `BROWSER_NOT_CONFIGURED`; as rotinas com 
 ## Captcha
 
 O passo **Resolver Captcha** recebe o seletor da imagem do captcha, lê o texto pelo serviço escolhido e guarda numa
-variável; o passo seguinte preenche o campo com `{{vars.captcha}}`. No Estúdio, no modo **Extrair**, um clique na
-imagem do captcha propõe o passo e mostra o texto lido. Só captcha de texto em imagem: desafios como reCAPTCHA e
+variável; o passo seguinte preenche o campo com `{{vars.captcha}}`. No Estúdio, clique no campo do captcha e use
+**Gravar Como Captcha** (escolhido sozinho quando o campo tem "captcha" no nome) e **Preencher**: o Estúdio acha a
+imagem ao lado, lê o texto, preenche e grava os dois passos. Também dá para, no modo **Extrair**, clicar na imagem do
+captcha para criar só o passo de leitura. Só captcha de texto em imagem: desafios como reCAPTCHA e
 hCaptcha não são resolvidos.
 
 Cada passo escolhe o serviço no campo `service`:

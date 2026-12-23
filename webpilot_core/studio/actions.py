@@ -20,6 +20,7 @@ from webpilot_core.step_actions import StepEnv, run_step
 from webpilot_core.studio import page_js
 from webpilot_core.studio.session import StudioSession
 from webpilot_core import captcha
+from webpilot_core.studio.captcha_fill import fill_captcha
 from webpilot_core.templating import Scope
 from webpilot_core.validation import validate_routine
 
@@ -28,7 +29,7 @@ FRAME_QUALITY = 55
 PREVIEW_ROWS = 10
 EXTRACT_ACTIONS = ("extract_text", "extract_attribute", "extract_table", "extract_list", "assert", "solve_captcha")
 SKIP_ON_REPLAY = ("screenshot", "download")
-ValueFrom = Literal["typed", "param"]
+ValueFrom = Literal["typed", "param", "captcha"]
 ActionName = Literal["click_at", "click", "fill", "select", "press", "scroll", "goto", "back", "wait_for", "type",
                      "commit_typing"]
 
@@ -165,6 +166,13 @@ async def perform(session: StudioSession, req: StudioAction) -> Dict[str, Any]:
             selector = await _target(session, req)
             await _click(session, selector)
             step = _record(session, {"action": "click", "title": "Clicar", "selector": selector}, req.record)
+        elif req.action == "fill" and req.value_from == "captcha":
+            done = await fill_captcha(session, await _target(session, req), TIMEOUT_MS, req.record)
+            step = done["steps"][-1] if done["steps"] else None
+            session.changed()
+            return {"ok": True, "step": step, "url": page.url, "seq": before,
+                    "message": f"Captcha resolvido ({done['text_size']} caracteres, {captcha.NAMES[done['service']]})"
+                               + (" e gravado em 2 passos." if step else ".")}
         elif req.action in ("fill", "select"):
             selector = await _target(session, req)
             password = bool(await page.evaluate("(s) => { const e = document.querySelector(s); return !!e && e.type === 'password'; }",

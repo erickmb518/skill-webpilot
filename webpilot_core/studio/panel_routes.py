@@ -7,6 +7,7 @@ and sends the recorded steps to the editor. The person is the one of the panel t
 person drive the same session.
 """
 import json
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
 from pydantic import BaseModel, Field, ValidationError
@@ -20,6 +21,7 @@ from webpilot_core.studio.service import StepsOperation, error_body, open_studio
 from webpilot_core.studio.session import Key, not_open, store
 
 BASE = "/panels/studio"
+SCRIPT = Path(__file__).resolve().parents[2] / "panels" / "studio.js"
 
 
 class OpenBody(BaseModel):
@@ -71,6 +73,11 @@ def register(skill: Any) -> None:
 
     def key_of(ctx: Any) -> Key:
         return store.key(ctx.tenant_id, ctx.user)
+
+    @skill.mcp.custom_route("/panels/studio.js", methods=["GET"])
+    async def script(_: Request) -> Response:  # public like the page itself: no data, only code
+        return Response(SCRIPT.read_text(encoding="utf-8"), media_type="text/javascript",
+                        headers={"Referrer-Policy": "no-referrer", "Access-Control-Allow-Origin": "*"})
 
     @skill.panel_api(f"{BASE}/open", methods=["POST"])
     async def open_route(request: Request, ctx: Any) -> Response:

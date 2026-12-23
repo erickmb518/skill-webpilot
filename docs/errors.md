@@ -164,6 +164,12 @@ Captcha está incompleta.
 Como corrigir: cadastre o seu serviço em Captcha (Minha Chave), por exemplo `2captcha:SUACHAVE`, peça a quem hospeda a
 habilidade para configurá-lo (docs/overview.md, Captcha) ou escolha no passo o serviço `ia`.
 
+## CAPTCHA_IMAGE_NOT_FOUND
+Em Gravar Como Captcha, o Estúdio não achou a imagem do captcha perto do campo (procura uma imagem com "captcha" no
+nome ou ao lado do campo, no mesmo formulário).
+Como corrigir: no modo Extrair, clique na imagem do captcha para criar o passo Resolver Captcha e depois preencha o
+campo com `{{vars.captcha}}`.
+
 ## CAPTCHA_FAILED
 O serviço de captcha não devolveu o texto: recusou a chave, ficou sem saldo, demorou demais ou a imagem não é um
 captcha (o seletor aponta outro elemento).

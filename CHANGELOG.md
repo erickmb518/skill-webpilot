@@ -2,6 +2,10 @@
 
 ## 0.8.0 — 2026-12-23
 
+- **Gravar Como Captcha:** no cartão do campo do Estúdio (escolhido sozinho quando o campo tem "captcha" no nome), lê a
+  imagem ao lado pelo serviço da pessoa ou da habilidade, preenche e grava Resolver Captcha + Preencher. O script do
+  painel saiu para `panels/studio.js`.
+
 - **Captcha de cada pessoa:** chave nova `CAPTCHA` em Minha Chave (`webhook:https://...|token`, `2captcha:CHAVE`,
   `anticaptcha:CHAVE`, `deathbycaptcha:USUARIO:SENHA` ou `ia`); sem ela vale o serviço configurado na habilidade.
   Webhook de pessoa só em endereço público. No console, Serviço de Captcha com os campos do serviço escolhido.
