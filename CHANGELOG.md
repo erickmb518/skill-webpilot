@@ -1,9 +1,20 @@
 # Histórico de versões — Web Pilot
 
+## 0.3.2 — 2026-12-23
+
+- **Resposta imediata:** a tela do Estúdio reage no seu navegador antes de a página responder. A imagem desliza na hora
+  com a rolagem, e o clique aparece como um círculo onde você clicou. A imagem real da página corrige o que for preciso
+  quando chega.
+- **Sem fila de imagens:** o painel pede sempre a imagem mais nova (`/panels/studio/live`), uma por vez, e as
+  intermediárias são puladas. Numa conexão lenta a tela não fica mais atrás da página. As imagens ficaram menores (até
+  960 px de largura).
+- **Nenhum clique perdido:** cliques, rolagens e teclas entram numa fila e vão na ordem. O clique não espera mais a
+  próxima página carregar; quem espera é a leitura do Coach (`webpilot_studio_look`).
+- **Digitação gravada na ordem:** o campo digitado vira passo antes de um clique, Tab ou Enter que saia dele.
+
 ## 0.3.1 — 2026-12-23
 
-- **Tela fluida:** a tela do Estúdio chega por transmissão contínua (`/panels/studio/stream`): o navegador manda um quadro
-  a cada mudança, em vez de o painel pedir uma imagem a cada 600 ms. Sem a transmissão, o painel volta a pedir imagens.
+- **Tela fluida:** o navegador manda uma imagem a cada mudança da tela, em vez de o painel pedir uma a cada 600 ms.
 - **Rolagem sem espera:** rolar não espera mais quase um segundo por passo, e rolagens seguidas viram um passo só.
 - **Digitar na tela:** com a tela em foco, o que você digita vai direto para a página. Ao parar de digitar ou apertar
   Enter, o campo vira um passo. Um login digitado à mão vira a chave (`{{secrets.*}}`), e um campo que contém o login não

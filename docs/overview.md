@@ -78,7 +78,7 @@ botão de próxima página. **Enviar ao Editor** leva os passos para a rotina, q
 - O Coach conduz o mesmo navegador pela conversa (ferramentas `webpilot_studio_*`): a pessoa vê tudo no painel.
 - Um estúdio por pessoa; fecha sozinho depois de 10 minutos sem uso. Precisa do motor Navegador da instalação.
 
-Na tela, a imagem chega por transmissão contínua e acompanha cada rolagem. Com a tela em foco você digita direto na
+Na tela, a rolagem e o clique aparecem na hora, e a imagem real da página chega logo depois, sempre a mais nova. Com a tela em foco você digita direto na
 página. **Outra Janela** abre o navegador numa janela separada, e **Tela Cheia** usa toda a largura do painel.
 
 ## Ferramentas de apoio

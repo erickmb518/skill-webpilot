@@ -134,6 +134,7 @@ async def perform(session: StudioSession, req: StudioAction, secret: Callable[[s
     engine, page = session.engine, session.page
     step: Optional[Dict[str, Any]] = None
     info: Optional[Dict[str, Any]] = None
+    before = _seq(session)  # frames above this may already show the action (they can come before this answer)
     async with session.lock:
         if req.action == "click_at":
             info = await page.evaluate(page_js.ELEMENT_AT, [req.x or 0, req.y or 0])
@@ -141,16 +142,16 @@ async def perform(session: StudioSession, req: StudioAction, secret: Callable[[s
                 raise PilotError("NOTHING_THERE", "Não há elemento nesse ponto.", "O clique caiu fora da página.",
                                  "Clique sobre um botão, link ou campo.")
             if info["kind"] in ("field", "select"):
-                await engine.click(info["selector"], TIMEOUT_MS)
+                await _click(session, info["selector"])
                 message = "Campo selecionado: digite o valor." if info["kind"] == "field" else "Escolha uma opção."
                 session.changed()
-                return {"ok": True, "message": message, "info": info}
-            await engine.click(info["selector"], TIMEOUT_MS)
+                return {"ok": True, "message": message, "info": info, "seq": before}
+            await _click(session, info["selector"])
             step = _record(session, {"action": "click", "selector": info["selector"],
                                      "title": f"Clicar em {info['text']}"[:60] if info["text"] else "Clicar"}, req.record)
         elif req.action == "click":
             selector = await _target(session, req)
-            await engine.click(selector, TIMEOUT_MS)
+            await _click(session, selector)
             step = _record(session, {"action": "click", "title": "Clicar", "selector": selector}, req.record)
         elif req.action in ("fill", "select"):
             selector = await _target(session, req)
@@ -214,7 +215,7 @@ async def perform(session: StudioSession, req: StudioAction, secret: Callable[[s
     message = "Feito." + (" Gravado como passo." if step else "")
     if req.action == "back":
         message = "Voltou uma página (Voltar não vira passo)."
-    return {"ok": True, "message": message, "step": step, "info": info, "url": page.url}
+    return {"ok": True, "message": message, "step": step, "info": info, "url": page.url, "seq": before}
 
 
 async def frame(session: StudioSession) -> bytes:
@@ -232,11 +233,24 @@ async def frame(session: StudioSession) -> bytes:
 async def look(session: StudioSession, limit: int = 60) -> Dict[str, Any]:
     """Address, title and the numbered interactive elements, for the Coach to point at."""
     async with session.lock:
+        await session.engine._settle(5000)  # a click does not wait for the next page; reading does
         session.elements = await session.page.evaluate(page_js.INTERACTIVE, [limit])
         title = await session.page.title()
     lines = [f"{n}. [{e['kind']}] {e['text'] or e.get('label') or e['tag']} → {e['selector']}"
              + ("" if e.get("in_view") else " (fora da tela)") for n, e in enumerate(session.elements, start=1)]
     return {"url": session.page.url, "title": title, "elements": session.elements, "lines": lines}
+
+
+async def _click(session: StudioSession, selector: str) -> None:
+    """Click without waiting for the next page: the screen shows it loading, and the next action waits its turn."""
+    engine = session.engine
+    await engine._act(selector, lambda: session.page.click(selector, timeout=TIMEOUT_MS, no_wait_after=True))
+    engine.url = session.page.url
+
+
+def _seq(session: StudioSession) -> int:
+    """Current frame number of the studio screen."""
+    return session.cast.seq if session.cast is not None else 0
 
 
 def _screen_value(typed: str, secret: Any) -> Optional[str]:

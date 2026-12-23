@@ -10,11 +10,11 @@ from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field, ValidationError
 from starlette.requests import Request
-from starlette.responses import JSONResponse, Response, StreamingResponse
+from starlette.responses import JSONResponse, Response
 
 from webpilot_core.errors import PilotError
 from webpilot_core.studio import actions
-from webpilot_core.studio.screencast import stream
+from webpilot_core.studio.screencast import next_frame
 from webpilot_core.studio.service import StepsOperation, error_body, open_studio, state, steps_op
 from webpilot_core.studio.session import Key, store
 
@@ -103,18 +103,24 @@ def register(skill: Any) -> None:
         return Response(data, media_type="image/jpeg", headers={"Cache-Control": "no-store",
                                                                 "X-Studio-Version": str(session.version)})
 
-    @skill.panel_api(f"{BASE}/stream", methods=["GET"])
-    async def stream_route(request: Request, ctx: Any) -> Response:
+    @skill.panel_api(f"{BASE}/live", methods=["GET"])
+    async def live_route(request: Request, ctx: Any) -> Response:
+        """Newest frame after ``?after=N``: 8-byte big-endian frame number followed by the JPEG."""
+        key = key_of(ctx)
         try:
-            session = await store.get(key_of(ctx))
+            session = await store.get(key)
+            after = int(request.query_params.get("after", "-1"))
         except PilotError as exc:
             return _refusal(exc)
+        except ValueError:
+            return _refusal(PilotError("INVALID_REQUEST", "Pedido inválido.", "after deve ser um número.",
+                                       "Mande o número do último quadro recebido."))
         if session.cast is None:
             return _refusal(PilotError("STUDIO_NOT_OPEN", "O estúdio não tem tela.", "A sessão não terminou de abrir.",
                                        "Reabra o estúdio."))
-        key = key_of(ctx)
-        return StreamingResponse(stream(session.cast, session.touch, lambda: store.peek(key) is session), media_type="application/octet-stream",
-                                 headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+        seq, data = await next_frame(session.cast, after, session.touch, lambda: store.peek(key) is session)
+        return Response(seq.to_bytes(8, "big") + data, media_type="application/octet-stream",
+                        headers={"Cache-Control": "no-store"})
 
     @skill.panel_api(f"{BASE}/act", methods=["POST"])
     async def act_route(request: Request, ctx: Any) -> Response:

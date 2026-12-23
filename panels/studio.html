@@ -21,6 +21,9 @@
   .screen canvas { display:block; width:100%; cursor:crosshair; user-select:none; outline:none; }
   .screen canvas:focus { box-shadow: inset 0 0 0 2px var(--ac); }
   .mode-extract .screen canvas { cursor:cell; } .mode-next .screen canvas { cursor:alias; }
+  .ripple { position:absolute; width:26px; height:26px; margin:-13px 0 0 -13px; border-radius:50%; pointer-events:none;
+            border:2px solid var(--ac); animation: ripple .45s ease-out forwards; }
+  @keyframes ripple { from { transform:scale(.4); opacity:1; } to { transform:scale(1.6); opacity:0; } }
   .full .wrap { grid-template-columns: 1fr; } .full .side { display:none; } .full.steps-open .side { display:flex; }
   .detached { padding:24px; text-align:center; color:var(--mu); } .detached .row { justify-content:center; }
   body.window .wrap { grid-template-columns: 1fr 320px; }
@@ -101,8 +104,11 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   let token = "", data = {}, editable = false, mode = "navigate", info = null, version = -1, busy = false, frameBusy = false;
-  let lastNotice = "", wheel = 0, wheelBusy = false, markingNext = false, steps = [], params = [];
-  let streamAbort = null, popup = null, typed = "", typeTimer = null, commitTimer = null, drawing = false, pending = null;
+  let lastNotice = "", markingNext = false, steps = [], params = [];
+  let vw = 1366, vh = 900, seq = -1, lastBmp = null, unsent = 0, inflight = 0, awaiting = [], wheelSending = false;
+  let inputs = Promise.resolve();
+  const enqueue = (fn) => { inputs = inputs.then(fn).catch(() => {}); return inputs; };  // clicks and keys in order, none dropped
+  let streamAbort = null, popup = null, typed = "", typeTimer = null, commitTimer = null;
   const isWindow = new URLSearchParams(location.search).get("janela") === "1" && !!window.opener;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const toParent = (msg) => { if (isWindow) window.opener.postMessage(msg, "*"); else if (parent !== window) parent.postMessage(msg, "*"); };
@@ -161,6 +167,7 @@
     if (!st.open) { show(false); return; }
     show(true);
     if (document.activeElement !== $("addr")) $("addr").value = st.url;
+    if (st.viewport) { vw = st.viewport[0]; vh = st.viewport[1]; }
     if (st.version !== version) {
       version = st.version; steps = st.steps || []; params = st.params || [];
       renderSteps();
@@ -181,58 +188,71 @@
     if (up !== undefined && +up > 0) run(async () => { await api("steps", {operation: "move", index: +up, to: +up - 1}); await refreshState(); });
   };
 
-  function draw(bytes) {
-    pending = bytes;
-    if (drawing) return;
-    drawing = true;
-    (async () => {
-      while (pending) {
-        const chunk = pending; pending = null;
-        try {
-          const bmp = await createImageBitmap(new Blob([chunk], {type: "image/jpeg"}));
-          const c = $("screen");
-          if (c.width !== bmp.width || c.height !== bmp.height) { c.width = bmp.width; c.height = bmp.height; }
-          c.getContext("2d").drawImage(bmp, 0, 0); bmp.close();
-        } catch (e) {}
-      }
-      drawing = false;
-    })();
+  function shift() {
+    const now = performance.now();
+    awaiting = awaiting.filter((a) => now - a.t < 700);  // no new frame came (end of the page): stop guessing
+    return unsent + inflight + awaiting.reduce((sum, a) => sum + a.amount, 0);
+  }
+  function paint() {
+    if (!lastBmp) return;
+    const c = $("screen"), ctx = c.getContext("2d");
+    if (c.width !== lastBmp.width || c.height !== lastBmp.height) { c.width = lastBmp.width; c.height = lastBmp.height; }
+    const dy = -shift() * lastBmp.height / vh;  // show the scroll at once, before the page's own frame arrives
+    if (dy) { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); }
+    ctx.drawImage(lastBmp, 0, Math.round(dy));
+  }
+  async function draw(bytes, number) {
+    try {
+      const bmp = await createImageBitmap(new Blob([bytes], {type: "image/jpeg"}));
+      if (lastBmp) lastBmp.close();
+      lastBmp = bmp; awaiting = awaiting.filter((a) => number <= a.seq); paint();
+    } catch (e) {}
   }
   async function streamLoop() {
     for (;;) {
-      if ($("live").hidden || !token || document.hidden) { await sleep(400); continue; }
+      if ($("live").hidden || !token || document.hidden) { await sleep(300); continue; }
       try {
         streamAbort = new AbortController();
-        const res = await fetch("studio/stream", {headers: {"Authorization": "Bearer " + token}, signal: streamAbort.signal});
-        if (res.status === 422) { show(false); await sleep(1000); continue; }
-        if (!res.ok || !res.body) throw new Error("sem transmissão");
-        const reader = res.body.getReader();
-        let buf = new Uint8Array(0);
-        for (;;) {
-          const {value, done} = await reader.read();
-          if (done || $("live").hidden) { reader.cancel().catch(() => {}); break; }
-          const joined = new Uint8Array(buf.length + value.length); joined.set(buf); joined.set(value, buf.length); buf = joined;
-          while (buf.length >= 4) {
-            const n = ((buf[0] << 24) | (buf[1] << 16) | (buf[2] << 8) | buf[3]) >>> 0;
-            if (buf.length < 4 + n) break;
-            draw(buf.slice(4, 4 + n)); buf = buf.slice(4 + n);
-          }
-        }
+        const res = await fetch("studio/live?after=" + seq, {headers: {"Authorization": "Bearer " + token}, signal: streamAbort.signal});
+        if (res.status === 422) { seq = -1; show(false); await sleep(1000); continue; }
+        if (!res.ok) throw new Error("sem tela");
+        const buf = new Uint8Array(await res.arrayBuffer());
+        let number = 0; for (let i = 0; i < 8; i++) number = number * 256 + buf[i];
+        if (number !== seq && buf.length > 8) { seq = number; await draw(buf.slice(8), number); }
       } catch (e) {
-        if (e && e.name === "AbortError") continue;
-        try { const res = await api("frame"); if (res.ok) draw(new Uint8Array(await res.arrayBuffer())); } catch (x) {}
+        if (e && e.name === "AbortError") { seq = -1; continue; }
         await sleep(700);
       }
     }
   }
+  setInterval(() => { if (awaiting.length) paint(); }, 250);
   setInterval(refreshState, 2500);
 
   function point(ev) {
     const c = $("screen");
-    return {x: Math.round(ev.offsetX * c.width / c.clientWidth), y: Math.round(ev.offsetY * c.height / c.clientHeight)};
+    return {x: Math.round(ev.offsetX * vw / c.clientWidth), y: Math.round(ev.offsetY * vh / c.clientHeight)};
   }
-  $("screen").addEventListener("click", (ev) => run(async () => {
-    $("screen").focus();
+  function ripple(ev) {
+    const r = document.createElement("div"); r.className = "ripple";
+    r.style.left = ev.offsetX + "px"; r.style.top = ev.offsetY + "px";
+    $("screen").parentElement.appendChild(r); setTimeout(() => r.remove(), 500);
+  }
+  $("screen").addEventListener("click", (ev) => {
+    $("screen").focus(); ripple(ev);
+    commitTyping();
+    if (mode === "navigate" && !markingNext) {
+      const p = point(ev), record = $("record").checked;
+      enqueue(async () => {
+        const out = await api("act", {action: "click_at", ...p, record});
+        say(out.message);
+        if (out.info && out.info.kind !== "click") openField(out.info); else $("fieldCard").hidden = true;
+        refreshState();
+      });
+      return;
+    }
+    clickTools(ev);
+  });
+  const clickTools = (ev) => run(async () => {
     const p = point(ev);
     if (markingNext) {
       markingNext = false; document.body.classList.remove("mode-next");
@@ -245,47 +265,53 @@
       $("extractCard").hidden = false; $("extractStep").value = JSON.stringify(out.step, null, 2);
       renderPreview(out); say(out.message); return;
     }
-    const out = await api("act", {action: "click_at", ...p, record: $("record").checked});
-    say(out.message);
-    if (out.info && out.info.kind !== "click") openField(out.info); else $("fieldCard").hidden = true;
-    await refreshState();
-  }));
+  });
+  function sendWheel() {
+    if (wheelSending || !unsent) return;
+    wheelSending = true;
+    enqueue(async () => {
+      const amount = Math.round(unsent); unsent = 0; inflight = amount;
+      try {
+        const out = await api("act", {action: "scroll", amount, record: $("record").checked});
+        if (!(seq > out.seq)) awaiting.push({amount, seq: out.seq, t: performance.now()});  // else the frame already shows it
+      } catch (e) {}
+      inflight = 0; wheelSending = false; paint(); sendWheel();
+    });
+  }
   $("screen").addEventListener("wheel", (ev) => {
-    ev.preventDefault(); wheel += ev.deltaY;
-    if (wheelBusy) return;
-    wheelBusy = true;
-    setTimeout(async () => {
-      const amount = Math.round(wheel); wheel = 0;
-      try { if (amount) await api("act", {action: "scroll", amount, record: $("record").checked}); } catch (e) {}
-      wheelBusy = false;
-    }, 90);
+    ev.preventDefault();
+    unsent += ev.deltaMode === 1 ? ev.deltaY * 40 : ev.deltaY;
+    paint(); sendWheel();
   }, {passive: false});
   const SPECIAL = ["Enter", "Tab", "Backspace", "Delete", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"];
-  async function flushTyping() {
+  const EDITING = ["Backspace", "Delete", "ArrowLeft", "ArrowRight", "Home", "End"];
+  let dirty = false;  // typed into the focused field since it was last recorded
+  function flushTyping() {
     clearTimeout(typeTimer); typeTimer = null;
     if (!typed) return;
     const text = typed; typed = "";
-    try { await api("act", {action: "type", text, record: false}); } catch (e) {}
+    enqueue(() => api("act", {action: "type", text, record: false}));
   }
-  $("screen").addEventListener("keydown", async (ev) => {
+  function commitTyping() {  // record the field typed into, before anything that may leave it
+    clearTimeout(commitTimer); flushTyping();
+    if (dirty && $("record").checked) enqueue(() => api("act", {action: "commit_typing", record: true}).then(refreshState));
+    dirty = false;
+  }
+  $("screen").addEventListener("keydown", (ev) => {
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
     const printable = ev.key.length === 1;
     if (!printable && !SPECIAL.includes(ev.key)) return;
     ev.preventDefault();
-    clearTimeout(commitTimer);
-    if (printable) { typed += ev.key; if (!typeTimer) typeTimer = setTimeout(flushTyping, 120); }
-    else {
-      await flushTyping();
-      const record = ev.key === "Enter" && $("record").checked;
-      if (record) await api("act", {action: "commit_typing", record: true}).catch(() => {});
-      await api("act", {action: "press", key: ev.key, record}).catch(() => {});
-      if (record) refreshState();
+    if (printable || EDITING.includes(ev.key)) {
+      dirty = true; clearTimeout(commitTimer);
+      if (printable) { typed += ev.key; if (!typeTimer) typeTimer = setTimeout(flushTyping, 120); }
+      else { flushTyping(); enqueue(() => api("act", {action: "press", key: ev.key, record: false})); }
+      commitTimer = setTimeout(commitTyping, 900);
       return;
     }
-    commitTimer = setTimeout(async () => {
-      await flushTyping();
-      if ($("record").checked) { await api("act", {action: "commit_typing", record: true}).catch(() => {}); refreshState(); }
-    }, 900);
+    commitTyping();
+    const record = ev.key === "Enter" && $("record").checked;
+    enqueue(() => api("act", {action: "press", key: ev.key, record}).then(() => { if (record) refreshState(); }));
   });
 
   function openField(f) {

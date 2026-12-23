@@ -153,28 +153,24 @@ def test_scrolling_in_a_row_is_one_step() -> None:
     assert [s.get("amount") for s in session.steps] == [400, None, 50]
 
 
-def test_screen_stream_sends_new_frames_and_stops_with_the_session() -> None:
-    from webpilot_core.studio.screencast import Screencast, stream
+def test_screen_sends_the_newest_frame_and_never_queues() -> None:
+    from webpilot_core.studio.screencast import Screencast, next_frame
 
     async def scenario() -> None:
         cast = Screencast(context=None, page=None, width=10, height=10)
-        cast.failed = False
         cast._cdp = object()  # pretend the browser screencast is running
-        cast.publish(b"one")
+        for data in (b"one", b"two", b"three"):
+            cast.publish(data)
+        assert await next_frame(cast, -1, lambda: None) == (3, b"three")  # frames in between are skipped
+
+        waiting = asyncio.create_task(next_frame(cast, 3, lambda: None))
+        await asyncio.sleep(0.05)
+        cast.publish(b"four")
+        assert await asyncio.wait_for(waiting, 2) == (4, b"four")
         state = {"open": True}
-        got: List[bytes] = []
-
-        async def consume() -> None:
-            async for chunk in stream(cast, lambda: None, lambda: state["open"], seconds=5):
-                got.append(chunk)
-
-        task = asyncio.create_task(consume())
-        await asyncio.sleep(0.05)
-        cast.publish(b"two")
-        await asyncio.sleep(0.05)
-        state["open"] = False  # studio closed or reopened: the stream ends instead of hanging on the old page
-        await asyncio.wait_for(task, 3)
-        assert got == [(3).to_bytes(4, "big") + b"one", (3).to_bytes(4, "big") + b"two"]
+        waiting = asyncio.create_task(next_frame(cast, 4, lambda: None, lambda: state["open"]))
+        state["open"] = False  # studio closed or reopened: the request ends instead of waiting on the old page
+        assert await asyncio.wait_for(waiting, 3) == (4, b"four")
 
     asyncio.run(scenario())
 

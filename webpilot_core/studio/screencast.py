@@ -2,20 +2,19 @@
 """
 webpilot_core/studio/screencast.py - Live screen of a studio page, pushed as frames instead of polled.
 
-The browser sends a JPEG each time the page repaints (``Page.startScreencast``), so an idle page costs nothing and a
-scrolling page sends every change. The panel reads them from one long HTTP response (``stream``): each frame is a
-4-byte big-endian length followed by the JPEG. When the browser server does not offer the screencast, frames come from
-screenshots taken in a loop, sent only when the image changed.
+The browser makes a JPEG each time the page repaints (``Page.startScreencast``), so an idle page costs nothing. The
+panel asks for "the newest frame after N" (``next_frame``), one request at a time: on a slow link frames are skipped,
+never queued, so the screen is never behind what the page shows. Frames are sent at most ``SEND_WIDTH`` wide (the
+panel maps clicks by the page size, not the image size). When the browser server does not offer the screencast, each
+request takes a screenshot instead.
 """
 import asyncio
 import base64
-import hashlib
-import time
-from typing import Any, AsyncIterator, Optional, Tuple
+from typing import Any, Callable, Optional, Tuple
 
-QUALITY = 55
-STREAM_SECONDS = 50
-FALLBACK_INTERVAL = 0.12
+QUALITY = 40
+SEND_WIDTH = 960
+WAIT_SECONDS = 15
 
 
 class Screencast:
@@ -40,7 +39,8 @@ class Screencast:
             self._cdp = await self._context.new_cdp_session(self._page)
             self._cdp.on("Page.screencastFrame", self._schedule)
             await self._cdp.send("Page.startScreencast", {"format": "jpeg", "quality": QUALITY,
-                                                          "maxWidth": self._size[0], "maxHeight": self._size[1]})
+                                                          "maxWidth": min(self._size[0], SEND_WIDTH),
+                                                          "maxHeight": self._size[1]})
             self.native = True
         except Exception:  # noqa: BLE001 - not offered by this browser server: use screenshots
             self._cdp, self.failed = None, True
@@ -63,6 +63,10 @@ class Screencast:
         self.frame, self.seq = data, self.seq + 1
         done, self._new = self._new, asyncio.Event()
         done.set()
+
+    @property
+    def size(self) -> Tuple[int, int]:
+        return self._size
 
     async def wait_after(self, seq: int, timeout: float) -> Tuple[int, bytes]:
         """The first frame newer than ``seq`` (or the current one when the wait times out)."""
@@ -89,36 +93,29 @@ class Screencast:
             self._cdp = None
 
 
-async def stream(cast: Screencast, alive: Any, current: Any = lambda: True,
-                 seconds: float = STREAM_SECONDS) -> AsyncIterator[bytes]:
+async def next_frame(cast: Screencast, after: int, alive: Callable[[], None], current: Callable[[], bool] = lambda: True,
+                     wait: float = WAIT_SECONDS) -> Tuple[int, bytes]:
     """
-    Frames for one panel connection, for ``seconds`` (the panel reconnects); ``alive()`` keeps the session in use and
-    the stream ends as soon as ``current()`` is false (studio closed or reopened: the panel must follow the new one).
+    The newest frame with a number above ``after``, waiting up to ``wait`` seconds for the page to change.
 
-    @pattern Push / Long Response
+    @pattern Long Poll (latest value)
     @governedBy AGENTS.md#execução
     @preExecution Open studio session.
-    @postExecution Length-prefixed JPEG chunks; the current frame first.
+    @postExecution (number, JPEG); the same number again when nothing changed (the panel just asks again).
     """
     await cast.start()
+    alive()
+    if cast.failed:
+        data = await cast.snapshot()
+        if data:
+            cast.publish(data)
+        return cast.seq, cast.frame
     if not cast.frame:
         first = await cast.snapshot()
         if first:
             cast.publish(first)
-    deadline = time.monotonic() + seconds
-    sent, last_hash = -1, b""
-    while time.monotonic() < deadline and current():
-        if cast.failed:
-            data = await cast.snapshot()
-            digest = hashlib.md5(data or b"").digest()
-            if data and digest != last_hash:
-                last_hash = digest
-                yield len(data).to_bytes(4, "big") + data
-            alive()
-            await asyncio.sleep(FALLBACK_INTERVAL)
-            continue
-        seq, data = await cast.wait_after(sent, timeout=1)
-        alive()
-        if seq != sent and data:
-            sent = seq
-            yield len(data).to_bytes(4, "big") + data
+    waited = 0.0
+    while cast.seq <= after and waited < wait and current():
+        await cast.wait_after(after, timeout=1)
+        waited += 1
+    return cast.seq, cast.frame

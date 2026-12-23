@@ -68,7 +68,8 @@ async def state(session: StudioSession) -> Dict[str, Any]:
         title = ""
     return {"ok": True, "open": True, "url": session.page.url, "title": title[:200], "version": session.version,
             "notice": session.notice, "steps": session.steps, "params": sorted(session.params),
-            "start_url": session.start_url, "blocked": session.engine.blocked, "routine": session.routine()}
+            "start_url": session.start_url, "blocked": session.engine.blocked, "routine": session.routine(),
+            "viewport": list(session.cast.size) if session.cast else None}
 
 
 def steps_op(session: StudioSession, operation: StepsOperation, index: Optional[int] = None,
