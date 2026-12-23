@@ -1,5 +1,16 @@
 # Histórico de versões — Web Pilot
 
+## 0.4.0 — 2026-12-23
+
+- **Proxy da empresa:** nova chave pessoal opcional `WEB_PROXY` (Proxy da Empresa). Execuções, Estúdio e ferramentas
+  de inspeção passam por ele, nos dois motores, para sites que só aceitam a rede da empresa.
+- O proxy precisa ser endereço público. Usuário e senha não aparecem em mensagens, logs nem resultados; a execução
+  registra só `host:porta`.
+- Proxy fora do ar ou senha recusada viram `PROXY_FAILED`, e nunca acesso direto. Formato errado vira `INVALID_PROXY`.
+- Pelo proxy, o motor HTTP pede o site pelo nome (o túnel exige o nome no TLS), depois de conferir que o nome aponta
+  para endereço público.
+- **Console:** campo Proxy da Empresa, e as chaves da página vão junto dos pedidos do painel, como o nexStudio faz.
+
 ## 0.3.6 — 2026-12-23
 
 - **Erro ao abrir o Estúdio aparece na tela:** a tela de início não mostrava a mensagem de erro (o botão parecia não

@@ -24,7 +24,7 @@ def test_manifest_actions_match_catalog_and_version_is_in_changelog() -> None:
     routine = manifest["artifact_types"][0]
     assert routine["schema"]["properties"]["steps"]["items"]["properties"]["action"]["enum"] == list(ACTIONS)
     assert f"## {manifest['version']}" in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert {s["name"] for s in manifest["user_secrets"]} == {"SITE_USER", "SITE_PASSWORD", "GOOGLE_API_KEY"}
+    assert {s["name"] for s in manifest["user_secrets"]} == {"SITE_USER", "SITE_PASSWORD", "WEB_PROXY", "GOOGLE_API_KEY"}
     assert all(not s["required"] for s in manifest["user_secrets"])
 
 

@@ -60,6 +60,7 @@ class Console:
 
     def __init__(self, client: Any, host: NamedFilesHost, host_url: str, plugin_url: str) -> None:
         self.client, self.host, self.host_url, self.plugin_url = client, host, host_url, plugin_url
+        self.panel_secrets: Dict[str, str] = {}  # keys of the page, added to panel requests as nexStudio does
         self.domain = skill.manifest.mcp.domain
         self.artifact_type = skill.manifest.artifact_types[0]
 
@@ -151,10 +152,17 @@ class Console:
             await self.client.fetch_manifest()
         return JSONResponse({"token": self.client.token(purpose=PURPOSE_PANEL, ttl=300), "expires_in": 300})
 
+    async def panel_keys(self, request: Request) -> Response:
+        """The page's keys for the panel (memory only): nexStudio sends the person's keys with each panel request."""
+        body = await request.json()
+        self.panel_secrets = {k: v for k, v in (body.get("secrets") or {}).items() if isinstance(v, str) and v}
+        return JSONResponse({"ok": True})
+
     async def plugin_proxy(self, request: Request) -> Response:
         """The plugin behind ``/plugin/`` (only this port is forwarded to the person's machine); streams pass through."""
         headers = {k: v for k, v in request.headers.items() if k.lower() in ("authorization", "content-type",
                    "access-control-request-method", "access-control-request-headers", "origin")}
+        headers.update(self._secrets_header(self.panel_secrets))
         client = httpx.AsyncClient(timeout=httpx.Timeout(60, read=None))
         query = f"?{request.url.query}" if request.url.query else ""  # live?after=N must reach the plugin
         upstream = client.build_request(request.method, f"{self.plugin_url}/{request.path_params['path']}{query}",
@@ -193,7 +201,7 @@ class Console:
             Route("/api/tool", self.tool, methods=["POST"]), Route("/api/run", self.start, methods=["POST"]),
             Route("/api/run/{eid}", self.status), Route("/api/run/{eid}/cancel", self.cancel, methods=["POST"]),
             Route("/api/run/{eid}/files/{fid}", self.file),
-            Route("/api/panel-token", self.panel_token), Route("/api/chat", self.chat, methods=["POST"]),
+            Route("/api/panel-token", self.panel_token), Route("/api/panel-keys", self.panel_keys, methods=["POST"]), Route("/api/chat", self.chat, methods=["POST"]),
             Route("/plugin/{path:path}", self.plugin_proxy, methods=["GET", "POST", "OPTIONS"]),
         ])
 

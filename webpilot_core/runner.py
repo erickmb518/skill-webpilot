@@ -14,6 +14,7 @@ from nexstudio_skill import Run, SkillFailure
 from webpilot_core.actions import ACTIONS
 from webpilot_core.engines import Engine, FileOut, make_engine
 from webpilot_core.errors import PilotError
+from webpilot_core.proxy import proxy_from
 from webpilot_core.result import build_result, data_files
 from webpilot_core.step_actions import StepEnv, run_step
 from webpilot_core.templating import Scope
@@ -87,6 +88,7 @@ async def execute_routine(run: Run, engine_factory: Optional[EngineFactory] = No
         _ensure_valid(artifact)
         given = (run.input or {}).get("params") or []
         scope = Scope(params=resolve_params(artifact, given), secret=run.call.secret)
+        proxy = await proxy_from(run.call.secret)
     except PilotError as exc:
         raise failure(exc) from None
     ignored = unknown_params(artifact, given)
@@ -99,7 +101,9 @@ async def execute_routine(run: Run, engine_factory: Optional[EngineFactory] = No
 
     env = StepEnv(scope, save, run.sleep, run.check_cancelled, timeout_ms)
     engine = engine_factory(engine_kind, options) if engine_factory else make_engine(engine_kind, options,
-                                                                                    artifact.get("steps"))
+                                                                                    artifact.get("steps"), proxy)
+    if proxy is not None:
+        await run.log(f"Navegação pelo proxy da empresa ({proxy.label}).")
     log: List[Dict[str, Any]] = []
     order: List[str] = []
     try:

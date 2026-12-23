@@ -8,6 +8,7 @@ from webpilot_core.engines.browser_engine import BrowserEngine
 from webpilot_core.errors import PilotError
 from webpilot_core.studio.actions import TIMEOUT_MS, replay
 from webpilot_core.engines.base import DEFAULT_VIEWPORTS
+from webpilot_core.proxy import proxy_from
 from webpilot_core.studio.screencast import Screencast
 from webpilot_core.studio.session import Key, StudioSession, store
 from webpilot_core.templating import Scope, references
@@ -38,7 +39,8 @@ async def open_studio(key: Key, start_url: str, *, steps: Optional[List[Dict[str
         raise PilotError("URL_HAS_PARAMS", "O endereço inicial precisa de valores para abrir.",
                          "Ele tem parâmetros ({{params.*}}) sem valor.",
                          "Informe valores de exemplo para os parâmetros, ou um endereço já preenchido.")
-    engine = BrowserEngine(viewport=viewport, load_media=True)  # the person watches the page: show images
+    proxy = await proxy_from(secret)
+    engine = BrowserEngine(viewport=viewport, load_media=True, proxy=proxy)  # the person watches the page: show images
     await engine.open()
     session = await store.open(key, engine)
     try:

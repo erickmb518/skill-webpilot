@@ -21,6 +21,7 @@ from webpilot_core.engines import BrowserEngine, HttpEngine
 from webpilot_core.errors import PilotError
 from webpilot_core.extract import parse, text_of
 from webpilot_core.inspector import inspect_html, summary_message
+from webpilot_core.proxy import proxy_from
 from webpilot_core.runner import execute_routine
 from webpilot_core.http_session import safe_get
 from webpilot_core.studio import coach_tools, panel_routes
@@ -67,9 +68,19 @@ def _plain_url(url: str) -> str:
     return text
 
 
+async def _proxy() -> Any:
+    """The person's company proxy for this call (none outside a call from nexStudio: no keys exist there)."""
+    try:
+        secret = current_call().secret
+    except RuntimeError:
+        return None
+    return await proxy_from(secret)
+
+
 async def _open_page(url: str, engine: str) -> Any:
     """Open ``url`` with the chosen engine and return ``(soup, final_url)``; the engine is always closed."""
-    runner = BrowserEngine() if engine == "browser" else HttpEngine()
+    proxy = await _proxy()
+    runner = BrowserEngine(proxy=proxy) if engine == "browser" else HttpEngine(proxy=proxy)
     await runner.open()
     try:
         await runner.goto(url, TOOL_TIMEOUT_MS)
@@ -82,7 +93,8 @@ async def _open_page(url: str, engine: str) -> Any:
 async def webpilot_check_url(start_url: Url) -> Dict[str, Any]:
     """Confere se o endereço é público e permitido, se responde e qual é o título da página."""
     try:
-        page = await safe_get(_plain_url(start_url), max_bytes=1024 * 1024, truncate=True, timeout=15)
+        page = await safe_get(_plain_url(start_url), max_bytes=1024 * 1024, truncate=True, timeout=15,
+                              proxy=await _proxy())
     except PilotError as exc:
         return exc.as_answer()
     soup = parse(page.text())

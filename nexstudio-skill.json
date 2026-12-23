@@ -1,7 +1,7 @@
 {
   "contract_version": "1.4",
   "id": "web-pilot",
-  "version": "0.3.6",
+  "version": "0.4.0",
   "name": {
     "pt-BR": "Web Pilot",
     "en": "Web Pilot"
@@ -48,6 +48,18 @@
       "description": {
         "pt-BR": "Sua senha no site que a rotina acessa. Nunca aparece no histórico nem no resultado.",
         "en": "Your password on the site; never shown in history or results."
+      },
+      "required": false
+    },
+    {
+      "name": "WEB_PROXY",
+      "label": {
+        "pt-BR": "Proxy da Empresa",
+        "en": "Company Proxy"
+      },
+      "description": {
+        "pt-BR": "Opcional. Endereço do proxy da rede da sua empresa (http://usuario:senha@proxy.empresa.com.br:3128), para sites que só aceitam essa rede. A navegação inteira passa por ele.",
+        "en": "Optional. Your company network proxy, for sites that accept only that network."
       },
       "required": false
     },

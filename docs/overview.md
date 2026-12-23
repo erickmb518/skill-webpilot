@@ -101,3 +101,18 @@ página. **Outra Janela** abre o navegador numa janela separada, e **Tela Cheia*
 
 O Navegador usa o servidor de navegador da plataforma. Se a instalação ainda não tiver esse servidor configurado, as
 rotinas com motor Navegador falham com `BROWSER_NOT_CONFIGURED`; as rotinas com motor Leve funcionam normalmente.
+
+## Proxy da empresa
+
+Alguns sites só aceitam acessos vindos da rede da empresa. Com a chave pessoal **Proxy da Empresa** (`WEB_PROXY`,
+por exemplo `http://usuario:senha@proxy.empresa.com.br:3128`), toda a navegação passa por esse proxy: execuções,
+Estúdio e as ferramentas de inspeção, nos dois motores. Sem a chave, nada muda.
+
+- O proxy precisa ser um endereço público, e usuário e senha nunca aparecem em mensagens, histórico ou resultado.
+- Se o proxy falhar, a execução para com o erro `PROXY_FAILED`. O Web Pilot não tenta o acesso direto.
+- O navegador abre túnel (`CONNECT`) para todo site, inclusive os `http://`. Proxies corporativos costumam liberar
+  túnel só para a porta 443; um site `http://` pode precisar de liberação no proxy.
+- Os destinos continuam conferidos, mas pelo proxy quem resolve o nome no fim é ele. O proxy da empresa deve recusar
+  destinos internos do lado dele.
+- É roteamento por uma rede que a empresa controla, não um jeito de passar por proteções de sites: não há rodízio de
+  endereços nem disfarce do navegador.

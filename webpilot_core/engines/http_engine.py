@@ -18,6 +18,7 @@ from webpilot_core.engines.base import FileOut
 from webpilot_core.errors import PilotError, selector_not_found
 from webpilot_core.extract import parse, select
 from webpilot_core.http_session import SafeSession
+from webpilot_core.proxy import Proxy
 
 MAX_PAGE_BYTES = 3 * 1024 * 1024
 MAX_FILE_BYTES = 20 * 1024 * 1024
@@ -27,7 +28,8 @@ PAGE_TYPES = ("text/html", "application/xhtml+xml", "text/plain", "text/xml", "a
 class HttpEngine:
     """Engine without a browser, for static pages."""
 
-    def __init__(self, transport: Optional[httpx.AsyncBaseTransport] = None) -> None:
+    def __init__(self, transport: Optional[httpx.AsyncBaseTransport] = None, proxy: Optional[Proxy] = None) -> None:
+        self.proxy = proxy
         self.url = ""
         self.pages_visited = 0
         self.notes: List[str] = []
@@ -38,7 +40,7 @@ class HttpEngine:
         self._session: Optional[SafeSession] = None
 
     async def open(self) -> None:
-        self._session = SafeSession(self._transport)
+        self._session = SafeSession(self._transport, self.proxy)
 
     async def close(self) -> None:
         if self._session is not None:
@@ -47,7 +49,7 @@ class HttpEngine:
 
     def _http(self) -> SafeSession:
         if self._session is None:
-            self._session = SafeSession(self._transport)
+            self._session = SafeSession(self._transport, self.proxy)
         return self._session
 
     async def goto(self, url: str, timeout_ms: int) -> None:

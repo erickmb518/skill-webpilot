@@ -73,6 +73,8 @@
         <div><label for="SITE_USER">Usuário do Site</label><input id="SITE_USER" autocomplete="off" value="teste"></div>
         <div><label for="SITE_PASSWORD">Senha do Site</label><input id="SITE_PASSWORD" type="password" autocomplete="off" value="teste"></div>
       </div>
+      <label for="WEB_PROXY">Proxy da Empresa (opcional)</label>
+      <input id="WEB_PROXY" type="password" autocomplete="off" placeholder="http://usuario:senha@proxy.empresa.com.br:3128">
       <label for="GOOGLE_API_KEY">Chave Gemini (para Sugerir Passos)</label>
       <input id="GOOGLE_API_KEY" type="password" autocomplete="off">
       <label for="goal">Objetivo (para Sugerir Passos)</label>
@@ -112,8 +114,10 @@
 const $ = (id) => document.getElementById(id);
 let examples = [], current = null, timer = null;
 
+const sendPanelKeys = () => post("api/panel-keys", {secrets: secrets()});
+["SITE_USER", "SITE_PASSWORD", "WEB_PROXY", "GOOGLE_API_KEY"].forEach((k) => $(k).addEventListener("change", sendPanelKeys));
 function secrets() {
-  return Object.fromEntries(["SITE_USER", "SITE_PASSWORD", "GOOGLE_API_KEY"].map((k) => [k, $(k).value]));
+  return Object.fromEntries(["SITE_USER", "SITE_PASSWORD", "WEB_PROXY", "GOOGLE_API_KEY"].map((k) => [k, $(k).value]));
 }
 function readJson(id) {
   try { return JSON.parse($(id).value || "null"); }
@@ -189,6 +193,7 @@ async function poll() {
 const panel = $("panel");
 let panelReady = false, chatHistory = [];
 async function panelInit() {
+  await sendPanelKeys();
   const t = await (await fetch("api/panel-token")).json();
   let data = {};
   try { data = JSON.parse($("artifact").value); } catch (e) {}

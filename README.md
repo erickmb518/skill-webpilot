@@ -59,6 +59,7 @@ BROWSER_WS_ENDPOINT=ws://127.0.0.1:3999/ .venv/bin/python -m pytest -q tests/tes
 | `webpilot_core/engines/` | Motores Leve (`http_engine.py`) e Navegador (`browser_engine.py`) |
 | `webpilot_core/safe_http.py`, `http_session.py` | Conferência de endereço público e sessão HTTP (cookies, conexões) |
 | `webpilot_core/engines/browser_guard.py`, `browser_shared.py` | Bloqueio no Navegador e conexão compartilhada |
+| `webpilot_core/proxy.py` | Proxy da empresa (chave `WEB_PROXY`), conferido e sem expor a senha |
 | `webpilot_core/studio/` | Estúdio ao vivo: sessão por pessoa, ações gravadas, ferramentas do Coach e rotas do painel |
 | `panels/studio.html` | Página do painel Estúdio (`custom_panel`) |
 | `dev/` | Console local e chat de teste |

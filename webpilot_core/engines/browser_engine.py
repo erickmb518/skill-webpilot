@@ -21,6 +21,7 @@ from webpilot_core.engines.base import DEFAULT_VIEWPORTS, FileOut
 from webpilot_core.engines.browser_guard import BrowserGuard
 from webpilot_core.errors import PilotError, selector_not_found
 from webpilot_core.extract import parse
+from webpilot_core.proxy import Proxy, proxy_failure
 from webpilot_core.safe_http import USER_AGENT, resolve_public_async
 
 ENDPOINT_ENV = "BROWSER_WS_ENDPOINT"
@@ -46,7 +47,8 @@ def endpoint() -> str:
 class BrowserEngine:
     """Engine driving a page of the remote browser."""
 
-    def __init__(self, viewport: str = "desktop", load_media: bool = False) -> None:
+    def __init__(self, viewport: str = "desktop", load_media: bool = False, proxy: Optional[Proxy] = None) -> None:
+        self.proxy = proxy
         self.url = ""
         self.pages_visited = 0
         self.notes: List[str] = []
@@ -68,7 +70,8 @@ class BrowserEngine:
             width, height = self._viewport
             self._context = await browser.new_context(viewport={"width": width, "height": height},
                                                       user_agent=USER_AGENT, accept_downloads=True,
-                                                      locale="pt-BR", service_workers="block")
+                                                      locale="pt-BR", service_workers="block",
+                                                      **({"proxy": self.proxy.for_browser()} if self.proxy else {}))
             await self._context.route("**/*", self.guard.on_request)
             await self._context.route_web_socket("**/*", self.guard.on_websocket)
             self._page = await self._context.new_page()
@@ -104,9 +107,13 @@ class BrowserEngine:
         try:
             response = await self._page.goto(url, timeout=timeout_ms, wait_until="domcontentloaded")
         except Exception as exc:  # noqa: BLE001 - timeouts and network errors of the page
+            if self.proxy is not None and self.guard.failure:
+                raise proxy_failure(self.proxy, self.guard.failure) from None
             raise PilotError("SITE_UNREACHABLE", f"A página '{url[:200]}' não abriu.",
                              f"O navegador não conseguiu carregar a página ({type(exc).__name__}).",
                              "Confira o endereço e aumente o tempo limite nas opções, se o site for lento.") from None
+        if response is not None and response.status == 407 and self.proxy is not None:
+            raise proxy_failure(self.proxy, "usuário ou senha recusados, erro 407")
         if response is not None and response.status in (401, 403, 429):
             raise PilotError("SITE_REFUSED", f"O site '{url[:200]}' recusou o acesso (erro {response.status}).",
                              "O site bloqueia acessos vindos do servidor do Web Pilot (proteção contra robôs ou "

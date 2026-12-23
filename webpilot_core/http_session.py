@@ -10,12 +10,13 @@ site because the pinned connection pool is keyed by IP: two sites on the same IP
 import urllib.request
 from email.message import Message
 from http.cookiejar import CookieJar
-from typing import Dict, Optional
+from typing import Any, Dict, Optional
 from urllib.parse import urljoin, urlsplit
 
 import httpx
 
 from webpilot_core.errors import PilotError
+from webpilot_core.proxy import Proxy, proxy_failure
 from webpilot_core.safe_http import (
     CHUNK,
     USER_AGENT,
@@ -46,8 +47,9 @@ class _ResponseInfo:
 class SafeSession:
     """Guarded GETs that share connections and cookies, closed at the end of the run."""
 
-    def __init__(self, transport: Optional[httpx.AsyncBaseTransport] = None) -> None:
+    def __init__(self, transport: Optional[httpx.AsyncBaseTransport] = None, proxy: Optional[Proxy] = None) -> None:
         self._transport = transport
+        self._proxy = proxy
         self._clients: Dict[str, httpx.AsyncClient] = {}
         self.cookies = CookieJar()
 
@@ -58,7 +60,9 @@ class SafeSession:
                 raise PilotError("TOO_MANY_SITES", "A rotina abriu sites demais numa execução.",
                                  f"O limite é de {MAX_CLIENTS} sites diferentes por execução.",
                                  "Divida a coleta em rotinas menores, uma por site.")
-            kwargs = {"transport": self._transport} if self._transport is not None else {}
+            kwargs: Dict[str, Any] = {"transport": self._transport} if self._transport is not None else {}
+            if self._proxy is not None and self._transport is None:
+                kwargs["proxy"] = self._proxy.for_http()
             client = httpx.AsyncClient(timeout=timeout, follow_redirects=False, trust_env=False, **kwargs)
             self._clients[origin] = client
         client.timeout = httpx.Timeout(timeout)
@@ -96,7 +100,10 @@ class SafeSession:
             cookie = self._cookie_header(target.url)
             if cookie:
                 headers["Cookie"] = cookie
-            pinned_url, req_headers, extensions = pinned_request(target, headers)
+            if self._proxy is None:
+                pinned_url, req_headers, extensions = pinned_request(target, headers)
+            else:  # through a tunnel the TLS name is the URL host: ask by name (checked public above)
+                pinned_url, req_headers, extensions = target.url, headers, {}
             parts = urlsplit(target.url)
             client = self._client(f"{parts.scheme}://{target.host}:{target.port}", timeout)
             try:
@@ -105,6 +112,8 @@ class SafeSession:
                     if resp.is_redirect and resp.headers.get("location"):
                         current = urljoin(target.url, resp.headers["location"])
                         continue
+                    if resp.status_code == 407 and self._proxy is not None:
+                        raise proxy_failure(self._proxy, "usuário ou senha recusados, erro 407")
                     if resp.status_code >= 400:
                         raise PilotError("SITE_UNREACHABLE", f"O endereço '{target.url[:200]}' respondeu com erro "
                                          f"{resp.status_code}.", "O site recusou o pedido ou a página não existe.",
@@ -125,7 +134,11 @@ class SafeSession:
                     ctype, charset = parse_type(resp.headers.get("content-type", ""))
                     name = filename_from(target.url, resp.headers.get("content-disposition", ""))
                     return Download(bytes(body), ctype, charset, target.url, resp.status_code, name, cut)
+            except httpx.ProxyError as exc:
+                raise proxy_failure(self._proxy, type(exc).__name__) from None
             except httpx.HTTPError as exc:
+                if self._proxy is not None and isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout)):
+                    raise proxy_failure(self._proxy, type(exc).__name__) from None
                 raise PilotError("SITE_UNREACHABLE", f"Não foi possível conectar em '{target.url[:200]}'.",
                                  f"Falha de rede: {type(exc).__name__}.",
                                  "Confira se o site está no ar e tente de novo; se persistir, aumente o tempo "
@@ -135,9 +148,9 @@ class SafeSession:
 
 
 async def safe_get(url: str, *, max_bytes: int, truncate: bool, timeout: float = 15.0, max_redirects: int = 5,
-                   transport: Optional[httpx.AsyncBaseTransport] = None) -> Download:
+                   transport: Optional[httpx.AsyncBaseTransport] = None, proxy: Optional[Proxy] = None) -> Download:
     """One guarded GET with a session of its own (tools and single requests)."""
-    session = SafeSession(transport)
+    session = SafeSession(transport, proxy)
     try:
         return await session.get(url, max_bytes=max_bytes, truncate=truncate, timeout=timeout,
                                  max_redirects=max_redirects)

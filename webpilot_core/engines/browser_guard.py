@@ -38,6 +38,7 @@ class BrowserGuard:
         self.load_media = load_media
         self.blocked = 0
         self.skipped_media = 0
+        self.failure = ""  # last network failure of a fetch (a proxy that is down shows here)
         self._hosts: Dict[str, bool] = {}
 
     async def allowed(self, url: str) -> bool:
@@ -81,7 +82,8 @@ class BrowserGuard:
             return
         try:
             response = await route.fetch(max_redirects=0, timeout=FETCH_TIMEOUT_MS)
-        except Exception:  # noqa: BLE001 - network failure of this resource: the page sees a failed request
+        except Exception as exc:  # noqa: BLE001 - network failure of this resource: the page sees a failed request
+            self.failure = str(exc).splitlines()[0][:160] if str(exc) else type(exc).__name__
             await route.abort("failed")
             return
         location = response.headers.get("location", "")
