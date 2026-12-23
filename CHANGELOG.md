@@ -1,5 +1,12 @@
 # Histórico de versões — Web Pilot
 
+## 0.4.4 — 2026-12-23
+
+- **Enviar ao Editor com retorno visível:** o resultado (quantos passos foram enviados, nenhum passo ou o erro)
+  aparece logo embaixo do botão, e não só no topo do painel. Falha inesperada do painel agora vira mensagem, em vez
+  de nada acontecer.
+- Console: depois do envio, a página rola até a rotina e a destaca.
+
 ## Sem versão — 2026-12-23
 
 - `dev/rodar_local.sh`: instala e sobe o console com o navegador no computador da pessoa (só para testes).

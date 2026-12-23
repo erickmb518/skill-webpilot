@@ -217,6 +217,8 @@ window.addEventListener("message", (ev) => {
     Object.assign(art, m.changes || {});
     $("artifact").value = JSON.stringify(art, null, 2);
     $("events").innerHTML = '<div class="succeeded">O Estúdio enviou os passos para a rotina (à esquerda). Execute para conferir.</div>';
+    $("artifact").scrollIntoView({behavior: "smooth", block: "center"});
+    $("artifact").animate([{outline: "2px solid #f59e0b"}, {outline: "2px solid transparent"}], {duration: 1800});
   }
 });
 function chatAdd(cls, text) { const d = document.createElement("div"); d.className = cls; d.textContent = text; $("chatlog").appendChild(d); $("chatlog").scrollTop = 1e9; }

@@ -97,6 +97,7 @@
         <h3 id="stepsTitle">Passos Gravados</h3>
         <div class="steps" id="steps"></div>
         <div class="row"><button class="primary" id="saveBtn">Enviar ao Editor</button><button id="clearBtn">Limpar</button></div>
+        <div class="msg" id="saveMsg" style="margin:8px 0 0"></div>
       </div>
     </div>
   </div>
@@ -165,7 +166,14 @@
     if (!res.ok || out.ok === false) { fail(out); throw out; }
     return out;
   }
-  async function run(fn) { if (busy) return; busy = true; try { await fn(); } catch (e) { /* shown by fail */ } finally { busy = false; } }
+  async function run(fn) {
+    if (busy) return;
+    busy = true;
+    try { await fn(); }
+    catch (e) { if (e instanceof Error) say("Algo falhou no painel: " + e.message + ". Recarregue a página e tente de novo.", false); }
+    finally { busy = false; }  // errors of the studio API were already shown by fail()
+  }
+  function saySave(text, ok) { $("saveMsg").className = "msg " + (ok ? "ok" : "err"); $("saveMsg").textContent = text; }
 
   function show(open) {
     const away = !!(popup && !popup.closed);
@@ -430,7 +438,11 @@
   $("clearBtn").onclick = () => run(async () => { await api("steps", {operation: "clear"}); await refreshState(); });
   $("closeBtn").onclick = () => run(async () => { await api("close", {}); show(false); say(""); });
   $("saveBtn").onclick = () => run(async () => {
-    const st = await api("steps", {operation: "list"});
+    saySave("", true);
+    let st;
+    try { st = await api("steps", {operation: "list"}); }
+    catch (e) { saySave("Não deu para ler os passos: " + (e.what || e.message || "erro do estúdio") + ".", false); throw e; }
+    if (!st.steps.length) { saySave("Nenhum passo gravado para enviar.", false); return; }
     const item = data.artifact || data;
     const known = new Set((item.params || []).map((p) => p.name));
     const merged = [...(item.params || []), ...st.routine.params.filter((p) => !known.has(p.name))];
@@ -438,6 +450,7 @@
     if (st.routine.start_url && !(item.start_url || "").includes("{{")) changes.start_url = st.routine.start_url;
     toParent(isWindow ? {type: "studio:save", changes} : {type: "nexstudio:save", changes});
     say(`${st.steps.length} passo(s) enviados ao editor.`);
+    saySave(`${st.steps.length} passo(s) enviados ao editor da rotina.`, true);
   });
   $("fullBtn").onclick = () => {
     const on = document.body.classList.toggle("full");
