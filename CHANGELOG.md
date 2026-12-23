@@ -2,6 +2,10 @@
 
 ## 0.8.0 — 2026-12-23
 
+- **Estúdio:** em Gravar Como Parâmetro, o parâmetro é escolhido numa lista com os Parâmetros de Entrada da rotina
+  (ou Novo Parâmetro…); vazio, o valor digitado é o exemplo do parâmetro. Corrige a lista de sugestões que não
+  aparecia.
+
 - **Estúdio:** Ctrl+V na tela cola o texto copiado no campo da página; campo com máscara (CPF, telefone, data) que
   recusa o valor de uma vez recebe tecla por tecla, também nas execuções.
 

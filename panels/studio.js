@@ -306,21 +306,36 @@
     $("fieldValue").type = f.password ? "password" : "text"; $("fieldValue").value = "";
     const isCaptcha = f.kind !== "select" && /captcha/i.test(`${f.selector} ${f.label || ""}`);
     $("fieldFrom").value = isCaptcha ? "captcha" : f.password ? "param" : "typed"; showFrom();
-    $("paramList").innerHTML = (item.params || []).map((p) => `<option value="${esc(p.name)}">`).join("");
     if (f.kind === "select") $("optionValue").innerHTML = (f.options || []).map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join("");
     $("screen").focus();  // type on the screen, or use this card to record as key or parameter
   }
+  function knownParams() {  // the routine's input parameters plus the ones created in this studio
+    const declared = ((data.artifact || data).params || []).map((p) => p.name);
+    return [...new Set([...declared, ...params])].filter(Boolean);
+  }
+  function fillParams() {
+    const names = knownParams(), keep = $("paramName").value;
+    $("paramName").innerHTML = names.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join("") +
+      '<option value="__new__">Novo Parâmetro…</option>';
+    $("paramName").value = names.includes(keep) ? keep : (names[0] || "__new__");
+    showNew();
+  }
+  function showNew() { $("paramNewRow").hidden = $("paramRow").hidden || $("paramName").value !== "__new__"; }
+  $("paramName").onchange = showNew;
   function showFrom() {  // Captcha: the plugin reads the image next to the field, nothing to type here
     const from = $("fieldFrom").value;
     $("paramRow").hidden = from !== "param";
+    if (from === "param") fillParams(); else showNew();
+    $("fieldValue").placeholder = from === "param" ? "Vazio: digita o exemplo do parâmetro" : "";
     if (info && info.kind !== "select") $("fieldValue").hidden = from === "captcha";
   }
   $("fieldFrom").onchange = showFrom;
+  const chosenParam = () => $("paramName").value === "__new__" ? $("paramNew").value.trim() : $("paramName").value;
   async function fill(enter) {
     if (!info) return;
     const select = info.kind === "select";
     const out = await api("act", {action: select ? "select" : "fill", selector: info.selector, record: $("record").checked,
-      value: select ? $("optionValue").value : $("fieldValue").value, value_from: $("fieldFrom").value, param: $("paramName").value.trim()});
+      value: select ? $("optionValue").value : $("fieldValue").value, value_from: $("fieldFrom").value, param: chosenParam()});
     $("fieldValue").value = "";
     if (enter) await api("act", {action: "press", key: "Enter", selector: info.selector, record: $("record").checked});
     say(out.message); $("fieldCard").hidden = true; info = null; await refreshState();

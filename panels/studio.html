@@ -81,7 +81,8 @@
         <input id="fieldValue" style="width:100%" autocomplete="off">
         <div class="row"><label for="fieldFrom">Gravar Como</label>
           <select id="fieldFrom"><option value="typed">Texto Digitado</option><option value="param">Parâmetro</option><option value="captcha">Captcha</option></select></div>
-        <div class="row" id="paramRow" hidden><input id="paramName" list="paramList" placeholder="nome_do_parametro"><datalist id="paramList"></datalist></div>
+        <div class="row" id="paramRow" hidden><label for="paramName">Parâmetro</label><select id="paramName"></select></div>
+        <div class="row" id="paramNewRow" hidden><input id="paramNew" placeholder="nome_do_parametro" aria-label="Nome do novo parâmetro"></div>
         <div class="row" id="optionRow" hidden><select id="optionValue" style="flex:1"></select></div>
         <div class="row"><button class="primary" id="fillBtn">Preencher</button><button id="fillEnterBtn">Preencher e Enter</button></div>
       </div>
