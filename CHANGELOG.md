@@ -10,6 +10,7 @@
 - **Outras IAs:** Sugerir Passos e o chat de teste usam a IA escolhida pela pessoa: Claude, ChatGPT, Grok, Mistral,
   Gemini ou Vertex AI (chaves `AI_PROVIDER`, `AI_KEY` e `AI_MODEL`, no lugar de `GOOGLE_API_KEY`). Erros novos:
   `AI_PROVIDER_UNKNOWN`, `AI_MODEL_NOT_FOUND`, `AI_RATE_LIMITED`, `AI_REFUSED`.
+- **Estúdio:** o que você digita na tela aparece ao mesmo tempo no cartão do campo selecionado.
 
 ## 0.5.0 — 2026-12-23
 
