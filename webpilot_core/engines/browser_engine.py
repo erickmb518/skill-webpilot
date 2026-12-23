@@ -4,25 +4,32 @@ webpilot_core/engines/browser_engine.py - Real browser engine, connected to a re
 
 The hosted plugin cannot carry a browser (wheels only, 64 MB per written file), so it connects to the browser server
 of the platform at ``BROWSER_WS_ENDPOINT`` (plugin secret declared in ``nexstudio-hosting.json``; the plugin client
-version must match the server's). Every request the page makes passes the same public-address guard as the HTTP
-engine: requests to internal addresses are aborted. Each run gets its own browser context, closed at the end.
+version must be compatible with the server's). The connection is shared by the runs of the process
+(``browser_shared``); each run has its own context, guarded by ``BrowserGuard`` (public addresses only, redirects and
+WebSockets included). The parsed page is cached until the next action and parsed off the event loop.
 """
 import asyncio
 import os
 import tempfile
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, List, Optional
 
 from bs4 import BeautifulSoup
 
+from webpilot_core.engines import browser_shared
 from webpilot_core.engines.base import DEFAULT_VIEWPORTS, FileOut
+from webpilot_core.engines.browser_guard import BrowserGuard
 from webpilot_core.errors import PilotError, selector_not_found
 from webpilot_core.extract import parse
 from webpilot_core.safe_http import USER_AGENT, resolve_public_async
 
 ENDPOINT_ENV = "BROWSER_WS_ENDPOINT"
 MAX_FILE_BYTES = 20 * 1024 * 1024
-_PASS_SCHEMES = ("data:", "blob:", "about:")
+PAGE_CHANGE_TIMEOUT_MS = 15_000
+# Signature of a list: count plus the text of its first and last items; it changes when a page of results changes.
+_LIST_SIGNATURE = ("function sig(sel) { const els = document.querySelectorAll(sel); if (!els.length) return '0';"
+                   " return els.length + '|' + (els[0].innerText || '').slice(0, 200) + '|'"
+                   " + (els[els.length - 1].innerText || '').slice(0, 200); }")
 
 
 def endpoint() -> str:
@@ -37,76 +44,51 @@ def endpoint() -> str:
 
 
 class BrowserEngine:
-    """Engine driving a remote browser page."""
+    """Engine driving a page of the remote browser."""
 
-    def __init__(self, viewport: str = "desktop") -> None:
+    def __init__(self, viewport: str = "desktop", load_media: bool = False) -> None:
         self.url = ""
         self.pages_visited = 0
+        self.notes: List[str] = []
+        self.guard = BrowserGuard(load_media)
         self._viewport = DEFAULT_VIEWPORTS.get(viewport, DEFAULT_VIEWPORTS["desktop"])
-        self._pw: Any = None
-        self._browser: Any = None
         self._context: Any = None
         self._page: Any = None
-        self._hosts: Dict[str, bool] = {}
-        self.blocked = 0
+        self._soup: Optional[BeautifulSoup] = None
+
+    @property
+    def blocked(self) -> int:
+        """Requests of the page cut by the address guard."""
+        return self.guard.blocked
 
     async def open(self) -> None:
         address = endpoint()
         try:
-            from playwright.async_api import async_playwright
-        except ImportError:  # pragma: no cover - listed in requirements.txt
-            raise PilotError("BROWSER_UNAVAILABLE", "O motor Navegador não pôde ser carregado.",
-                             "O componente de navegador do plugin não está instalado.",
-                             "Reinstale a habilidade; se persistir, avise quem mantém o plugin.") from None
-        try:
-            self._pw = await async_playwright().start()
-            self._browser = await self._pw.chromium.connect(address, timeout=20_000)
+            browser = await browser_shared.browser_for(address)
             width, height = self._viewport
-            self._context = await self._browser.new_context(viewport={"width": width, "height": height},
-                                                            user_agent=USER_AGENT, accept_downloads=True,
-                                                            locale="pt-BR", service_workers="block")
-            await self._context.route("**/*", self._guard)
+            self._context = await browser.new_context(viewport={"width": width, "height": height},
+                                                      user_agent=USER_AGENT, accept_downloads=True,
+                                                      locale="pt-BR", service_workers="block")
+            await self._context.route("**/*", self.guard.on_request)
+            await self._context.route_web_socket("**/*", self.guard.on_websocket)
             self._page = await self._context.new_page()
-        except PilotError:
-            raise
         except Exception as exc:  # noqa: BLE001 - connection or version mismatch with the browser server
             await self.close()
+            await browser_shared.reset()
             raise PilotError("BROWSER_UNAVAILABLE", "Não foi possível abrir o navegador.",
                              f"O servidor de navegador não aceitou a conexão ({type(exc).__name__}).",
                              "Tente de novo em instantes; se persistir, avise o administrador da habilidade.") from None
 
     async def close(self) -> None:
-        for closer in (self._context, self._browser):
-            if closer is not None:
-                try:
-                    await closer.close()
-                except Exception:  # noqa: BLE001 - best effort on shutdown
-                    pass
-        if self._pw is not None:
+        if self._context is not None:
             try:
-                await self._pw.stop()
-            except Exception:  # noqa: BLE001
+                await self._context.close()
+            except Exception:  # noqa: BLE001 - best effort on shutdown
                 pass
-        self._pw = self._browser = self._context = self._page = None
+        self._context = self._page = self._soup = None
 
-    async def _allowed(self, url: str) -> bool:
-        if url.startswith(_PASS_SCHEMES):
-            return True
-        key = url.split("/", 3)[2] if "://" in url else url
-        if key not in self._hosts:
-            try:
-                await resolve_public_async(url)
-                self._hosts[key] = True
-            except PilotError:
-                self._hosts[key] = False
-        return self._hosts[key]
-
-    async def _guard(self, route: Any) -> None:
-        if await self._allowed(route.request.url):
-            await route.continue_()
-        else:
-            self.blocked += 1
-            await route.abort("blockedbyclient")
+    def _changed(self) -> None:
+        self._soup = None
 
     async def _settle(self, timeout_ms: int) -> None:
         try:
@@ -118,6 +100,7 @@ class BrowserEngine:
     async def goto(self, url: str, timeout_ms: int) -> None:
         if not url.lower().startswith("data:"):
             await resolve_public_async(url)
+        self._changed()
         try:
             response = await self._page.goto(url, timeout=timeout_ms, wait_until="domcontentloaded")
         except Exception as exc:  # noqa: BLE001 - timeouts and network errors of the page
@@ -131,9 +114,12 @@ class BrowserEngine:
         self.pages_visited += 1
 
     async def soup(self) -> BeautifulSoup:
-        return parse(await self._page.content())
+        if self._soup is None:
+            self._soup = await asyncio.to_thread(parse, await self._page.content())
+        return self._soup
 
-    async def _act(self, selector: str, timeout_ms: int, action: Any) -> None:
+    async def _act(self, selector: str, action: Any) -> None:
+        self._changed()
         try:
             await action()
         except PilotError:
@@ -143,11 +129,11 @@ class BrowserEngine:
                                                f"({type(exc).__name__}).") from None
 
     async def click(self, selector: str, timeout_ms: int) -> None:
-        await self._act(selector, timeout_ms, lambda: self._page.click(selector, timeout=timeout_ms))
+        await self._act(selector, lambda: self._page.click(selector, timeout=timeout_ms))
         await self._settle(timeout_ms)
 
     async def fill(self, selector: str, value: str, timeout_ms: int) -> None:
-        await self._act(selector, timeout_ms, lambda: self._page.fill(selector, value, timeout=timeout_ms))
+        await self._act(selector, lambda: self._page.fill(selector, value, timeout=timeout_ms))
 
     async def select(self, selector: str, value: str, timeout_ms: int) -> None:
         async def choose() -> None:
@@ -155,51 +141,70 @@ class BrowserEngine:
                 await self._page.select_option(selector, value=value, timeout=timeout_ms)
             except Exception:  # noqa: BLE001 - try the visible text of the option
                 await self._page.select_option(selector, label=value, timeout=timeout_ms)
-        await self._act(selector, timeout_ms, choose)
+        await self._act(selector, choose)
 
     async def press(self, key: str, selector: Optional[str], timeout_ms: int) -> None:
         if selector:
-            await self._act(selector, timeout_ms, lambda: self._page.press(selector, key, timeout=timeout_ms))
+            await self._act(selector, lambda: self._page.press(selector, key, timeout=timeout_ms))
         else:
+            self._changed()
             await self._page.keyboard.press(key)
         await self._settle(timeout_ms)
 
     async def wait_for(self, selector: str, state: str, timeout_ms: int) -> None:
-        await self._act(selector, timeout_ms,
-                        lambda: self._page.wait_for_selector(selector, state=state, timeout=timeout_ms))
+        await self._act(selector, lambda: self._page.wait_for_selector(selector, state=state, timeout=timeout_ms))
 
     async def scroll(self, amount: int) -> None:
+        self._changed()
         await self._page.mouse.wheel(0, amount or 800)
         await asyncio.sleep(0.3)
 
     async def screenshot(self) -> bytes:
         return await self._page.screenshot(full_page=True, type="png")
 
-    async def follow(self, selector: str, timeout_ms: int) -> bool:
+    async def follow(self, selector: str, timeout_ms: int, watch: str = "") -> bool:
+        """
+        Go to the next page of a list. With ``watch`` (the list selector) it waits until the list really changes, so
+        pages that swap results without navigating are not read twice; no change in time ends the pagination.
+        """
         element = await self._page.query_selector(selector)
         if element is None or not await element.is_visible() or await element.is_disabled():
             return False
-        before = self._page.url
+        before_url = self._page.url
+        before = await self._page.evaluate(f"({_LIST_SIGNATURE})", watch) if watch else ""
+        self._changed()
         await element.click(timeout=timeout_ms)
         await self._settle(timeout_ms)
-        if self._page.url != before:
+        if watch:
+            try:
+                await self._page.wait_for_function(f"([sel, prev]) => ({_LIST_SIGNATURE})(sel) !== prev",
+                                                   arg=[watch, before], timeout=min(timeout_ms, PAGE_CHANGE_TIMEOUT_MS))
+            except Exception:  # noqa: BLE001 - the list did not change: last page
+                self.notes.append("A lista não mudou depois de Próxima Página; a paginação terminou ali.")
+                return False
+        if self._page.url != before_url or watch:
             self.pages_visited += 1
         return True
 
     async def download(self, selector: str, timeout_ms: int) -> FileOut:
+        self._changed()
         try:
             async with self._page.expect_download(timeout=timeout_ms) as info:
                 await self._page.click(selector, timeout=timeout_ms)
             item = await info.value
         except Exception as exc:  # noqa: BLE001 - no download started
             raise selector_not_found(selector, f"O clique não iniciou um download ({type(exc).__name__}).") from None
+        too_big = PilotError("CONTENT_TOO_LARGE", "O arquivo baixado passa do limite de 20 MB.",
+                             "O arquivo é maior que o permitido para uma execução.",
+                             "Baixe um arquivo menor ou filtre a exportação no site.")
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "download.bin"
-            await item.save_as(str(path))
-            size = path.stat().st_size
-            if size > MAX_FILE_BYTES:
-                raise PilotError("CONTENT_TOO_LARGE", "O arquivo baixado passa do limite de 20 MB.",
-                                 f"Ele tem {size} bytes.", "Baixe um arquivo menor ou filtre a exportação no site.")
+            try:
+                await item.save_as(str(path))
+            except OSError:  # the hosting caps each written file (64 MB): the write fails before finishing
+                raise too_big from None
+            if path.stat().st_size > MAX_FILE_BYTES:
+                raise too_big
             data = path.read_bytes()
         name = (item.suggested_filename or "arquivo").replace("/", "_").replace("\\", "_")[:150]
         return FileOut(name, data, "application/octet-stream")

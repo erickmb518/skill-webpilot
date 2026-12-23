@@ -8,7 +8,8 @@ import httpx
 import pytest
 
 from webpilot_core.errors import PilotError
-from webpilot_core.safe_http import decode_data_url, normalize_url, resolve_public, safe_get, set_resolver
+from webpilot_core.http_session import safe_get
+from webpilot_core.safe_http import decode_data_url, normalize_url, resolve_public, set_resolver
 from tests.fakes import data_url
 
 

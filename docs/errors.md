@@ -14,7 +14,7 @@ O site não foi encontrado, não respondeu, respondeu com erro (4xx/5xx) ou redi
 Como corrigir: confira o endereço no navegador e se o site está no ar; aumente o Tempo Limite se o site for lento.
 
 ## CONTENT_TOO_LARGE
-A página (acima de 3 MB é cortada), a página de teste `data:` (512 KB) ou o arquivo baixado (20 MB) passou do limite.
+A página (acima de 3 MB é cortada, com aviso no histórico), a página de teste `data:` (512 KB) ou o arquivo baixado (20 MB) passou do limite.
 Como corrigir: use uma página menor, divida a coleta em páginas ou filtre a exportação no site.
 
 ## NOT_A_PAGE
@@ -72,6 +72,10 @@ Como corrigir: use o motor Leve para páginas sem login, ou peça ao administrad
 ## BROWSER_UNAVAILABLE
 O servidor de navegador não aceitou a conexão ou não respondeu.
 Como corrigir: tente de novo em instantes; se persistir, avise o administrador da habilidade.
+
+## TOO_MANY_SITES
+A rotina no motor Leve abriu mais de 20 sites diferentes numa execução.
+Como corrigir: divida a coleta em rotinas menores, uma por site.
 
 ## UNEXPECTED_ERROR
 A execução parou com um erro que o plugin não tratou.

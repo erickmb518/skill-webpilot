@@ -20,8 +20,8 @@ _SPACES = re.compile(r"\s+")
 
 
 def parse(html: str) -> BeautifulSoup:
-    """Parse a page with the pure-Python parser (no compiled dependency)."""
-    return BeautifulSoup(html or "", "html.parser")
+    """Parse a page with ``lxml`` (fast C parser, shipped as a wheel). Call it off the event loop for big pages."""
+    return BeautifulSoup(html or "", "lxml")
 
 
 def text_of(el: Tag) -> str:
@@ -135,11 +135,14 @@ def extract_list(soup: BeautifulSoup, selector: str, fields: List[Tuple[str, str
     return rows
 
 
+_HIDDEN_PARENTS = frozenset({"script", "style", "noscript", "template", "head", "title"})
+
+
 def page_text(soup: BeautifulSoup) -> str:
-    """Visible text of the whole page (scripts and styles removed)."""
-    for el in soup(["script", "style", "noscript", "template"]):
-        el.decompose()
-    return text_of(soup) if soup else ""
+    """Visible text of the whole page, without scripts and styles; the cached soup is not changed."""
+    parts = [str(s) for s in soup.find_all(string=True)
+             if s.parent is not None and s.parent.name not in _HIDDEN_PARENTS and type(s).__name__ == "NavigableString"]
+    return _SPACES.sub(" ", " ".join(parts)).strip()
 
 
 def contains(haystack: str, needle: str) -> bool:

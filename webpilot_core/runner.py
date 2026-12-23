@@ -45,6 +45,19 @@ def resolve_params(artifact: Dict[str, Any], given: List[Dict[str, Any]]) -> Dic
     return out
 
 
+def unknown_params(artifact: Dict[str, Any], given: List[Dict[str, Any]]) -> List[str]:
+    """Names sent in the input that the routine does not declare (usually a typo)."""
+    declared = {str(p.get("name")) for p in artifact.get("params") or []}
+    return sorted({str(p.get("name") or "") for p in given or []} - declared - {""})
+
+
+async def _flush_notes(run: Run, engine: Engine) -> None:
+    """Warnings of the engine (page cut at the size limit, pagination that stopped) go to the history."""
+    notes = getattr(engine, "notes", None)
+    while notes:
+        await run.log(notes.pop(0), level="warning")
+
+
 def _ensure_valid(artifact: Dict[str, Any]) -> None:
     errors = [i for i in validate_routine(artifact) if i.severity == "error"]
     if errors:
@@ -72,16 +85,21 @@ async def execute_routine(run: Run, engine_factory: Optional[EngineFactory] = No
     engine_kind = artifact.get("engine") or "http"
     try:
         _ensure_valid(artifact)
-        scope = Scope(params=resolve_params(artifact, (run.input or {}).get("params") or []),
-                      secret=run.call.secret)
+        given = (run.input or {}).get("params") or []
+        scope = Scope(params=resolve_params(artifact, given), secret=run.call.secret)
     except PilotError as exc:
         raise failure(exc) from None
+    ignored = unknown_params(artifact, given)
+    if ignored:
+        await run.log(f"Parâmetros ignorados (a rotina não declara): {', '.join(ignored)}. Confira os nomes.",
+                      level="warning")
 
     async def save(out: FileOut) -> None:
         await run.save_file(out.filename, out.data, out.mime_type)
 
     env = StepEnv(scope, save, run.sleep, run.check_cancelled, timeout_ms)
-    engine = (engine_factory or make_engine)(engine_kind, options)
+    engine = engine_factory(engine_kind, options) if engine_factory else make_engine(engine_kind, options,
+                                                                                    artifact.get("steps"))
     log: List[Dict[str, Any]] = []
     order: List[str] = []
     try:
@@ -91,9 +109,11 @@ async def execute_routine(run: Run, engine_factory: Optional[EngineFactory] = No
         if start:
             async with run.step("inicio", "Abrir endereço inicial"):
                 await engine.goto(scope.render(start), timeout_ms)
+            await _flush_notes(run, engine)
         for i, step in enumerate(artifact["steps"]):
             run.check_cancelled()
             await _one_step(run, engine, step, i, env, log, order, options)
+            await _flush_notes(run, engine)
         variables = dict(scope.vars)
         async with run.step("arquivos", "Gravar dados coletados"):
             for out in data_files(variables):
@@ -132,7 +152,7 @@ async def _one_step(run: Run, engine: Engine, step: Dict[str, Any], i: int, env:
 
 
 async def _error_screenshot(run: Run, engine: Engine, options: Dict[str, Any]) -> None:
-    if not options.get("screenshot_on_error", True) or not hasattr(engine, "_page") or engine.pages_visited == 0:
+    if not options.get("screenshot_on_error", True) or not hasattr(engine, "guard") or engine.pages_visited == 0:
         return
     try:
         await run.save_file("erro.png", await engine.screenshot(), "image/png")

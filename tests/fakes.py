@@ -77,7 +77,8 @@ class ScriptedBrowser:
         self.pages_visited = 0
         self.actions: List[tuple] = []
         self.closed = False
-        self._page = object()  # marks a browser engine for the error screenshot
+        self.notes = []
+        self.guard = object()  # marks a browser engine for the error screenshot
 
     async def open(self) -> None:
         self.actions.append(("open",))
@@ -91,7 +92,7 @@ class ScriptedBrowser:
     async def soup(self):
         return parse(self.pages.get(self.url, "<html></html>"))
 
-    async def follow(self, selector: str, timeout_ms: int) -> bool:
+    async def follow(self, selector: str, timeout_ms: int, watch: str = "") -> bool:
         return False
 
     async def download(self, selector: str, timeout_ms: int) -> FileOut:

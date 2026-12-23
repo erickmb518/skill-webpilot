@@ -11,7 +11,7 @@ Contrato do nexStudio **1.4**. O plugin roda hospedado pelo nexStudio a partir d
 ## Rodar e validar
 
 ```bash
-python -m venv .venv && .venv/bin/pip install -r requirements.txt
+python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/python -m pytest -q
 .venv/bin/python -m nexstudio_skill.validate app:skill
 ```
@@ -23,7 +23,8 @@ Para subir localmente: `NEXSTUDIO_JWKS_URL=<nexStudio>/.well-known/nexstudio-ski
 O plugin não carrega navegador próprio: conecta no servidor indicado em `BROWSER_WS_ENDPOINT` (`ws://...`), declarado
 em `nexstudio-hosting.json`. Na hospedagem, o operador cadastra
 `SKILLS_PLUGIN_SECRET__<DONO>__SKILL_WEBPILOT__BROWSER_WS_ENDPOINT`. A versão do pacote `playwright` do plugin precisa
-ser compatível com a do servidor de navegador.
+ser compatível com a do servidor de navegador. O servidor de navegador também precisa de uma regra de rede que
+proíba destinos internos: o plugin confere cada endereço, mas o navegador resolve os nomes do lado dele.
 
 Teste ao vivo, com um servidor local:
 
@@ -42,7 +43,9 @@ BROWSER_WS_ENDPOINT=ws://127.0.0.1:3999/ .venv/bin/python -m pytest -q tests/tes
 | `webpilot_core/validation.py` | Regras da rotina além do esquema |
 | `webpilot_core/runner.py`, `step_actions.py`, `result.py` | Execução, passos e resultado |
 | `webpilot_core/engines/` | Motores Leve (`http_engine.py`) e Navegador (`browser_engine.py`) |
-| `webpilot_core/safe_http.py` | Conferência de endereço público (contra acesso a rede interna) |
+| `webpilot_core/safe_http.py`, `http_session.py` | Conferência de endereço público e sessão HTTP (cookies, conexões) |
+| `webpilot_core/engines/browser_guard.py`, `browser_shared.py` | Bloqueio no Navegador e conexão compartilhada |
+| `scripts/build_manifest.py` | Gera o `nexstudio-skill.json` (rode depois de mudar ações, telas ou cenários) |
 | `webpilot_core/inspector.py`, `suggest.py` | Inspecionar página e Sugerir Passos (IA) |
 | `nexstudio_skill/` | SDK e contrato copiados do Kit Dev (não editar) |
 | `docs/` | Documentos servidos ao nexStudio (visão geral, MCP, Coach, erros) |

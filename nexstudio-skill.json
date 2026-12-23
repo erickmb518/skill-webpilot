@@ -1,7 +1,7 @@
 {
   "contract_version": "1.4",
   "id": "web-pilot",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "name": {
     "pt-BR": "Web Pilot",
     "en": "Web Pilot"
@@ -294,6 +294,11 @@
                 "type": "boolean",
                 "default": true,
                 "description": "No Navegador, gravar a tela (erro.png) quando um passo falhar."
+              },
+              "load_images": {
+                "type": "boolean",
+                "default": false,
+                "description": "No Navegador, carregar imagens, vídeos e fontes (mais lento; ligado sozinho quando há Capturar Tela)."
               },
               "viewport": {
                 "type": "string",
@@ -1108,7 +1113,7 @@
                   }
                 },
                 {
-                  "width": 3,
+                  "width": 2,
                   "component": "select",
                   "source": "artifact.options.viewport",
                   "label": {
@@ -1133,12 +1138,28 @@
                   }
                 },
                 {
-                  "width": 3,
+                  "width": 2,
                   "component": "toggle",
                   "source": "artifact.options.screenshot_on_error",
                   "label": {
                     "pt-BR": "Capturar Erro",
                     "en": "Capturar Erro"
+                  },
+                  "visible_if": {
+                    "source": "artifact.engine",
+                    "equals": "browser"
+                  }
+                },
+                {
+                  "width": 2,
+                  "component": "toggle",
+                  "source": "artifact.options.load_images",
+                  "label": {
+                    "pt-BR": "Carregar Imagens",
+                    "en": "Carregar Imagens"
+                  },
+                  "props": {
+                    "help": "Imagens, vídeos e fontes deixam a coleta mais lenta; ficam desligados, salvo com Capturar Tela."
                   },
                   "visible_if": {
                     "source": "artifact.engine",

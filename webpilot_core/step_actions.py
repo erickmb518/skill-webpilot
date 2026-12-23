@@ -2,8 +2,11 @@
 """
 webpilot_core/step_actions.py - Runs one step of a routine on an engine.
 
-``run_step`` returns a short detail for the step log; it never includes a value that came from a secret.
+``run_step`` returns a short detail for the step log; it never includes a value that came from a secret. Extraction
+and page checks run in a worker thread: parsing and selecting on a big page take long enough to stall the heartbeats
+and the other runs of the process.
 """
+import asyncio
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 from webpilot_core.actions import ACTIONS, parse_field
@@ -48,26 +51,30 @@ async def _extract_list_pages(engine: Engine, step: Dict[str, Any], env: StepEnv
     max_pages = int(step.get("max_pages") or 1)
     rows: List[Dict] = []
     for page in range(1, max_pages + 1):
-        rows.extend(extract_list(await engine.soup(), selector, fields, engine.url))
+        rows.extend(await asyncio.to_thread(extract_list, await engine.soup(), selector, fields, engine.url))
         if len(rows) >= MAX_ROWS or page == max_pages or not next_selector:
             break
         env.check_cancelled()
-        if not await engine.follow(next_selector, env.timeout_ms):
+        if not await engine.follow(next_selector, env.timeout_ms, watch=selector):
             break
     return rows[:MAX_ROWS]
 
 
+def _assert_check(soup: Any, selector: str) -> Optional[str]:
+    """Text where the expected text is searched: the matched elements, the page, or ``None`` when nothing matched."""
+    if not selector:
+        return page_text(soup)
+    found = select(soup, selector)
+    return " ".join(el.get_text(" ", strip=True) for el in found) if found else None
+
+
 async def _assert(engine: Engine, step: Dict[str, Any], env: StepEnv) -> str:
-    soup = await engine.soup()
     selector = env.scope.render(str(step.get("selector") or ""))
     expected = env.scope.render(str(step.get("contains") or ""))
     message = str(step.get("value") or "").strip()
-    where = page_text(soup)
-    if selector:
-        found = select(soup, selector)
-        if not found:
-            raise _assert_failed(message or f"o elemento '{_short(selector)}' não está na página")
-        where = " ".join(el.get_text(" ", strip=True) for el in found)
+    where = await asyncio.to_thread(_assert_check, await engine.soup(), selector)
+    if where is None:
+        raise _assert_failed(message or f"o elemento '{_short(selector)}' não está na página")
     if expected and not contains(where, expected):
         raise _assert_failed(message or f"o texto '{_short(expected)}' não aparece na página")
     return "conferido"
@@ -120,14 +127,15 @@ async def run_step(engine: Engine, step: Dict[str, Any], env: StepEnv) -> Option
         await engine.scroll(int(step.get("amount") or 800))
         return f"{int(step.get('amount') or 800)} px"
     if action == "extract_text":
-        env.scope.vars[save_as] = extract_text(await engine.soup(), selector, multiple)
+        env.scope.vars[save_as] = await asyncio.to_thread(extract_text, await engine.soup(), selector, multiple)
         return _describe(save_as, env.scope.vars[save_as])
     if action == "extract_attribute":
-        value = extract_attribute(await engine.soup(), selector, str(step["attribute"]), multiple, engine.url)
+        value = await asyncio.to_thread(extract_attribute, await engine.soup(), selector, str(step["attribute"]),
+                                        multiple, engine.url)
         env.scope.vars[save_as] = value
         return _describe(save_as, value)
     if action == "extract_table":
-        env.scope.vars[save_as] = extract_table(await engine.soup(), selector or "table")
+        env.scope.vars[save_as] = await asyncio.to_thread(extract_table, await engine.soup(), selector or "table")
         return _describe(save_as, env.scope.vars[save_as])
     if action == "extract_list":
         env.scope.vars[save_as] = await _extract_list_pages(engine, step, env, selector)

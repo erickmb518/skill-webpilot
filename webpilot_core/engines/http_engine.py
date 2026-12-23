@@ -1,11 +1,14 @@
 # -*- coding: utf-8 -*-
 """
-webpilot_core/engines/http_engine.py - Light engine: downloads pages with the SSRF-guarded client and reads the HTML.
+webpilot_core/engines/http_engine.py - Light engine: downloads pages with the guarded session and reads the HTML.
 
 No JavaScript runs. Navigation is ``goto`` and following links (pagination and downloads read the ``href`` of the
-element). Interactive actions are refused by the validator before a run starts; if one gets here it is an error.
+element). One ``SafeSession`` per run keeps connections and cookies, so sites that start a session on the first page
+keep it on the next ones. Each page is parsed once, off the event loop. Interactive actions are refused by the
+validator before a run starts; if one gets here it is an error.
 """
-from typing import Optional
+import asyncio
+from typing import List, Optional, Set
 from urllib.parse import urljoin
 
 import httpx
@@ -14,7 +17,7 @@ from bs4 import BeautifulSoup
 from webpilot_core.engines.base import FileOut
 from webpilot_core.errors import PilotError, selector_not_found
 from webpilot_core.extract import parse, select
-from webpilot_core.safe_http import safe_get
+from webpilot_core.http_session import SafeSession
 
 MAX_PAGE_BYTES = 3 * 1024 * 1024
 MAX_FILE_BYTES = 20 * 1024 * 1024
@@ -27,31 +30,47 @@ class HttpEngine:
     def __init__(self, transport: Optional[httpx.AsyncBaseTransport] = None) -> None:
         self.url = ""
         self.pages_visited = 0
+        self.notes: List[str] = []
         self._html = ""
+        self._soup: Optional[BeautifulSoup] = None
+        self._visited: Set[str] = set()
         self._transport = transport
+        self._session: Optional[SafeSession] = None
 
     async def open(self) -> None:
-        return None
+        self._session = SafeSession(self._transport)
 
     async def close(self) -> None:
-        return None
+        if self._session is not None:
+            await self._session.aclose()
+            self._session = None
+
+    def _http(self) -> SafeSession:
+        if self._session is None:
+            self._session = SafeSession(self._transport)
+        return self._session
 
     async def goto(self, url: str, timeout_ms: int) -> None:
-        page = await safe_get(url, max_bytes=MAX_PAGE_BYTES, truncate=True, timeout=timeout_ms / 1000,
-                              transport=self._transport)
+        page = await self._http().get(url, max_bytes=MAX_PAGE_BYTES, truncate=True, timeout=timeout_ms / 1000)
         if page.content_type not in PAGE_TYPES:
             raise PilotError("NOT_A_PAGE", f"O endereço '{url[:200]}' não é uma página (veio {page.content_type}).",
                              "Abrir Página espera uma página da web, não um arquivo.",
                              "Para guardar arquivos, use o passo Baixar Arquivo a partir do link.")
+        if page.truncated:
+            self.notes.append(f"A página {page.final_url[:120]} passa de 3 MB e foi lida só até esse limite.")
         self._html = page.text()
+        self._soup = None
         self.url = page.final_url if not url.lower().startswith("data:") else "about:blank"
+        self._visited.add(self.url)
         self.pages_visited += 1
 
     async def soup(self) -> BeautifulSoup:
         if not self.pages_visited:
             raise PilotError("NO_PAGE_OPEN", "Nenhuma página está aberta.", "A rotina ainda não abriu um endereço.",
                              "Preencha o Endereço Inicial ou ponha um passo Abrir Página antes.")
-        return parse(self._html)
+        if self._soup is None:
+            self._soup = await asyncio.to_thread(parse, self._html)
+        return self._soup
 
     async def _href(self, selector: str) -> Optional[str]:
         found = select(await self.soup(), selector)
@@ -64,9 +83,10 @@ class HttpEngine:
             return str(href) if str(href).startswith("http") else None
         return urljoin(self.url, str(href))
 
-    async def follow(self, selector: str, timeout_ms: int) -> bool:
+    async def follow(self, selector: str, timeout_ms: int, watch: str = "") -> bool:
+        """Follow the next-page link; a link back to a page already read ends the pagination (no loops)."""
         target = await self._href(selector)
-        if not target:
+        if not target or target in self._visited:
             return False
         await self.goto(target, timeout_ms)
         return True
@@ -76,8 +96,7 @@ class HttpEngine:
         if not target:
             raise selector_not_found(selector, "No motor leve o download lê o link (href) do elemento, e ele não "
                                                "tem um link para arquivo.")
-        got = await safe_get(target, max_bytes=MAX_FILE_BYTES, truncate=False, timeout=timeout_ms / 1000,
-                             transport=self._transport)
+        got = await self._http().get(target, max_bytes=MAX_FILE_BYTES, truncate=False, timeout=timeout_ms / 1000)
         return FileOut(got.filename, got.content, got.content_type or "application/octet-stream")
 
     def _browser_only(self) -> PilotError:

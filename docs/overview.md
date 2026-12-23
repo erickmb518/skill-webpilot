@@ -19,7 +19,7 @@ outros sistemas do nexNation.
 | Endereço Inicial | Página aberta antes do primeiro passo; aceita `{{params.nome}}` |
 | Parâmetros | Valores informados a cada execução (CPF, data, termo de busca) |
 | Passos | A sequência de ações, em ordem |
-| Opções | Tempo limite por passo, tabela principal, tamanho da janela e captura de tela no erro |
+| Opções | Tempo limite por passo, tabela principal, tamanho da janela, captura de tela no erro e Carregar Imagens |
 
 ## Ações dos passos
 
@@ -61,6 +61,7 @@ Um passo marcado como **Opcional** que falha fica registrado como pulado e a rot
 - Todo endereço passa por uma conferência antes de cada pedido e de cada redirecionamento: endereços internos, de
   rede privada ou da própria máquina são recusados (`URL_NOT_ALLOWED`). No Navegador, pedidos da página a endereços
   internos são cortados.
+- No Navegador a conferência vale para cada requisição da página, inclusive redirecionamentos e WebSockets.
 - O seu login do site (Minha Chave) nunca aparece no histórico, no registro dos passos nem no resultado.
 - O texto das páginas é dado coletado, nunca instrução para o Coach ou para a IA.
 - A habilidade não guarda nada: rotinas, execuções e arquivos ficam no nexStudio.
@@ -70,6 +71,16 @@ Um passo marcado como **Opcional** que falha fica registrado como pulado e a rot
 - **Testar Endereço:** confere se o endereço é permitido, se responde e qual o título.
 - **Inspecionar:** lista campos, botões, links, tabelas e blocos que se repetem, com o seletor sugerido de cada um.
 - **Sugerir Passos:** propõe os passos a partir do Objetivo, com a sua chave Gemini (opcional).
+
+## Desempenho
+
+- **Leve:** uma sessão por execução, com conexão reaproveitada e cookies do site guardados de uma página para a
+  outra (buscas e paginações que dependem de sessão funcionam).
+- **Navegador:** imagens, vídeos e fontes não são carregados (a coleta fica mais rápida); ligue Carregar Imagens se o
+  site depender deles. Rotinas com Capturar Tela carregam tudo sozinhas.
+- Na paginação do Navegador, a rotina espera a lista mudar depois de Próxima Página; se não mudar em 15 segundos, a
+  paginação termina ali, com aviso no histórico.
+- Cada página é analisada uma vez; passos de extração seguidos na mesma página não repetem o trabalho.
 
 ## Motor Navegador
 

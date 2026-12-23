@@ -9,6 +9,7 @@ a public-only guard. The person's site login and Gemini key are ``user_secrets``
 Run locally:   NEXSTUDIO_JWKS_URL=https://<nexstudio>/.well-known/nexstudio-skills-jwks.json python app.py
 Validate:      python -m nexstudio_skill.validate app:skill
 """
+import asyncio
 from pathlib import Path
 from typing import Annotated, Any, Dict, List, Literal
 
@@ -21,7 +22,7 @@ from webpilot_core.errors import PilotError
 from webpilot_core.extract import parse, text_of
 from webpilot_core.inspector import inspect_html, summary_message
 from webpilot_core.runner import execute_routine
-from webpilot_core.safe_http import safe_get
+from webpilot_core.http_session import safe_get
 from webpilot_core.suggest import USER_SECRET, suggest_steps
 from webpilot_core.validation import validate_routine
 
@@ -98,7 +99,7 @@ async def webpilot_inspect_page(start_url: Url, engine: Engine = "http") -> Dict
         soup, final_url = await _open_page(_plain_url(start_url), engine)
     except PilotError as exc:
         return exc.as_answer()
-    report = inspect_html(soup, final_url)
+    report = await asyncio.to_thread(inspect_html, soup, final_url)
     return {"ok": True, **report, "message": summary_message(report)}
 
 
@@ -111,7 +112,7 @@ async def webpilot_suggest_steps(
     """Propõe os passos de uma rotina a partir do objetivo e da página inspecionada, usando a chave Gemini da pessoa."""
     try:
         soup, final_url = await _open_page(_plain_url(start_url), engine)
-        report = inspect_html(soup, final_url)
+        report = await asyncio.to_thread(inspect_html, soup, final_url)
         answer = await suggest_steps(goal, engine, report, current_call().secret(USER_SECRET))
     except PilotError as exc:
         return exc.as_answer()

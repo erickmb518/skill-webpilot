@@ -6,7 +6,7 @@ Two engines implement it: ``HttpEngine`` (static pages, no JavaScript) and ``Bro
 Extraction always goes through ``soup()`` and ``webpilot_core.extract``.
 """
 from dataclasses import dataclass
-from typing import Optional, Protocol
+from typing import List, Optional, Protocol
 
 from bs4 import BeautifulSoup
 
@@ -27,6 +27,7 @@ class Engine(Protocol):
 
     url: str
     pages_visited: int
+    notes: List[str]
 
     async def open(self) -> None: ...
 
@@ -36,7 +37,7 @@ class Engine(Protocol):
 
     async def soup(self) -> BeautifulSoup: ...
 
-    async def follow(self, selector: str, timeout_ms: int) -> bool: ...
+    async def follow(self, selector: str, timeout_ms: int, watch: str = "") -> bool: ...
 
     async def download(self, selector: str, timeout_ms: int) -> FileOut: ...
 

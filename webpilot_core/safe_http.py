@@ -8,7 +8,7 @@ or multicast addresses and internal names, and then connects to that exact check
 the IP while the ``Host`` header and the TLS SNI/certificate check keep the original name, so a DNS answer that
 changes between the check and the connection (DNS rebinding) cannot reach an internal address.
 
-``data:`` URLs (text only, up to ``MAX_DATA_URL_BYTES``) are decoded without network: they make test pages and the
+The HTTP session that uses this guard is ``http_session.SafeSession``. ``data:`` URLs (text only, up to ``MAX_DATA_URL_BYTES``) are decoded without network: they make test pages and the
 acceptance scenarios deterministic.
 """
 import asyncio
@@ -19,14 +19,12 @@ import socket
 from dataclasses import dataclass
 from email.message import Message
 from typing import Callable, Dict, List, Optional, Tuple
-from urllib.parse import unquote_to_bytes, urljoin, urlsplit, urlunsplit
-
-import httpx
+from urllib.parse import unquote_to_bytes, urlsplit, urlunsplit
 
 from webpilot_core.errors import PilotError
 
 _INTERNAL_SUFFIXES = (".local", ".internal", ".svc", ".cluster.local", ".lan", ".localhost", ".home.arpa")
-_CHUNK = 64 * 1024
+CHUNK = 64 * 1024
 MAX_DATA_URL_BYTES = 512 * 1024
 USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 
@@ -144,7 +142,7 @@ class Download:
             return self.content.decode("utf-8", errors="replace")
 
 
-def _parse_type(header: str) -> Tuple[str, str]:
+def parse_type(header: str) -> Tuple[str, str]:
     msg = Message()
     msg["content-type"] = header or "application/octet-stream"
     return msg.get_content_type().lower(), (msg.get_param("charset") or "")  # type: ignore[return-value]
@@ -157,7 +155,7 @@ def decode_data_url(url: str) -> Download:
         raise _not_allowed(url[:60], "O endereço data: não tem a vírgula que separa o conteúdo.")
     is_b64 = head.endswith(";base64")
     media = head[:-7] if is_b64 else head
-    ctype, charset = _parse_type(media or "text/plain;charset=US-ASCII")
+    ctype, charset = parse_type(media or "text/plain;charset=US-ASCII")
     if not ctype.startswith("text/") and ctype not in ("application/xhtml+xml", "application/json"):
         raise _not_allowed(url[:60], "Endereço data: só vale para páginas de texto (text/html).")
     try:
@@ -171,7 +169,7 @@ def decode_data_url(url: str) -> Download:
     return Download(body, ctype, charset or "utf-8", "about:blank", 200, "pagina.html", False)
 
 
-def _pinned_request(target: PublicTarget, headers: Dict[str, str]) -> Tuple[str, Dict[str, str], Dict[str, str]]:
+def pinned_request(target: PublicTarget, headers: Dict[str, str]) -> Tuple[str, Dict[str, str], Dict[str, str]]:
     parts = urlsplit(target.url)
     ip_host = f"[{target.ip}]" if ":" in target.ip else target.ip
     pinned_url = urlunsplit((parts.scheme, f"{ip_host}:{target.port}", parts.path or "/", parts.query, ""))
@@ -181,7 +179,7 @@ def _pinned_request(target: PublicTarget, headers: Dict[str, str]) -> Tuple[str,
     return pinned_url, {**headers, "Host": host_header}, extensions
 
 
-def _filename(url: str, disposition: str) -> str:
+def filename_from(url: str, disposition: str) -> str:
     if disposition:
         msg = Message()
         msg["content-disposition"] = disposition
@@ -192,61 +190,7 @@ def _filename(url: str, disposition: str) -> str:
     return (tail or "arquivo").replace("\\", "_")[:150]
 
 
-async def safe_get(url: str, *, max_bytes: int, truncate: bool, timeout: float = 15.0, max_redirects: int = 5,
-                   transport: Optional[httpx.AsyncBaseTransport] = None) -> Download:
-    """
-    GET a public URL following redirects, pinning the checked IP on every hop and capping the body.
-
-    @pattern Guard / Adapter
-    @governedBy .agents/ARCHITECT.md#seguranca
-    @preExecution ``max_bytes`` > 0; ``truncate`` says whether an oversized body is cut (pages) or refused (files).
-    @postExecution ``Download``; ``PilotError`` for private targets, too many redirects, HTTP errors or oversize.
-    """
-    if url.strip().lower().startswith("data:"):
-        return decode_data_url(url.strip())
-    current = url
-    headers = {"User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
-               "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.6"}
-    kwargs = {"transport": transport} if transport is not None else {}
-    async with httpx.AsyncClient(timeout=timeout, follow_redirects=False, verify=True, **kwargs) as client:
-        for _ in range(max_redirects + 1):
-            target = await resolve_public_async(current)
-            pinned_url, req_headers, extensions = _pinned_request(target, headers)
-            try:
-                async with client.stream("GET", pinned_url, headers=req_headers, extensions=extensions) as resp:
-                    if resp.is_redirect and resp.headers.get("location"):
-                        current = urljoin(target.url, resp.headers["location"])
-                        continue
-                    if resp.status_code >= 400:
-                        raise PilotError("SITE_UNREACHABLE", f"O endereço '{target.url[:200]}' respondeu com erro "
-                                         f"{resp.status_code}.", "O site recusou o pedido ou a página não existe.",
-                                         "Confira o endereço no navegador; páginas que pedem login precisam do "
-                                         "motor Navegador.")
-                    declared = resp.headers.get("content-length", "")
-                    if not truncate and declared.isdigit() and int(declared) > max_bytes:
-                        raise _too_big(target.url, int(declared), max_bytes)
-                    body, cut = bytearray(), False
-                    async for chunk in resp.aiter_bytes(_CHUNK):
-                        body.extend(chunk)
-                        if len(body) > max_bytes:
-                            if not truncate:
-                                raise _too_big(target.url, len(body), max_bytes)
-                            del body[max_bytes:]
-                            cut = True
-                            break
-                    ctype, charset = _parse_type(resp.headers.get("content-type", ""))
-                    name = _filename(target.url, resp.headers.get("content-disposition", ""))
-                    return Download(bytes(body), ctype, charset, target.url, resp.status_code, name, cut)
-            except httpx.HTTPError as exc:
-                raise PilotError("SITE_UNREACHABLE", f"Não foi possível conectar em '{target.url[:200]}'.",
-                                 f"Falha de rede: {type(exc).__name__}.",
-                                 "Confira se o site está no ar e tente de novo; se persistir, aumente o tempo "
-                                 "limite nas opções da rotina.") from None
-    raise PilotError("SITE_UNREACHABLE", f"Redirecionamentos demais ao abrir '{url[:200]}'.",
-                     f"O site redirecionou mais de {max_redirects} vezes.", "Use o endereço final da página.")
-
-
-def _too_big(url: str, size: int, limit: int) -> PilotError:
+def too_big(url: str, size: int, limit: int) -> PilotError:
     return PilotError("CONTENT_TOO_LARGE", f"O conteúdo de '{url[:200]}' passa do limite de "
                       f"{limit // (1024 * 1024)} MB.", f"Recebidos pelo menos {size} bytes.",
                       "Baixe um arquivo menor ou divida a coleta em páginas menores.")
