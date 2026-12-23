@@ -37,13 +37,13 @@ def _problem(status: int, what: str, why: str, fix: str) -> JSONResponse:
 class RoutineStore:
     """Routines in one JSON file (local tests only; ``dev/.rotinas.json`` is not versioned)."""
 
-    def __init__(self, path: Path, seeds: List[Dict[str, Any]]) -> None:
+    def __init__(self, path: Path, seeds: Optional[List[Dict[str, Any]]] = None) -> None:
         self.path = path
         self.items: Dict[str, Dict[str, Any]] = {}
         if path.exists():
             self.items = json.loads(path.read_text(encoding="utf-8"))
-        else:
-            for seed in seeds:
+        else:  # the console starts empty; tests may pass routines to start with
+            for seed in seeds or []:
                 self.create(seed.get("artifact") or {}, seed.get("params") or [])
 
     def save(self) -> None:

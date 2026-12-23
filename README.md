@@ -21,8 +21,7 @@ Para subir localmente: `NEXSTUDIO_JWKS_URL=<nexStudio>/.well-known/nexstudio-ski
 ### Console de teste
 
 Uma tela local que faz o papel do nexStudio (tokens, API de execuções e lista de itens) para gerenciar e executar
-rotinas salvas. Na primeira vez, as rotinas vêm de `dev/exemplos.json`; depois ficam em `dev/.rotinas.json`, que não
-é versionado:
+rotinas salvas. Começa sem nenhuma rotina; as criadas ficam em `dev/.rotinas.json`, que não é versionado:
 
 ```bash
 .venv/bin/python dev/console.py                                            # só o motor Leve

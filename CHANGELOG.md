@@ -11,6 +11,7 @@
   Executar (com os exemplos), Editar (Estúdio), Ativar/Desativar, Excluir, Dados formatados e Resposta Completa. O
   código da rotina não chega à página. Webhook por rotina (`POST /webhook/{id}` com `X-Webhook-Key`), só para
   rotinas ativas.
+- O console começa sem rotinas (saíram os exemplos prontos, `dev/exemplos.json`).
 - Proposta ao nexStudio do webhook e da Resposta Completa na tela de resultado: `docs/proposta-webhook.md`.
 
 ## 0.4.4 — 2026-12-23

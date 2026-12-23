@@ -67,8 +67,7 @@ class Console:
         self.panel_secrets: Dict[str, str] = {}  # keys of the page, added to panel requests as nexStudio does
         self.domain = skill.manifest.mcp.domain
         self.artifact_type = skill.manifest.artifact_types[0]
-        seeds = json.loads((HERE / "exemplos.json").read_text(encoding="utf-8"))
-        self.store = RoutineStore(HERE / ".rotinas.json", seeds)
+        self.store = RoutineStore(HERE / ".rotinas.json")
         self.routines = Routines(self.store, self.launch, self.wait, lambda: dict(self.panel_secrets))
 
     @staticmethod
