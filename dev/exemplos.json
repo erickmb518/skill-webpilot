@@ -1,0 +1,45 @@
+[
+  {"titulo": "Livros com paginação (Leve)", "params": [], "artifact": {
+    "name": "Livros", "description": "Título, preço e link dos livros, 3 páginas.", "engine": "http",
+    "start_url": "https://books.toscrape.com/catalogue/page-1.html",
+    "steps": [{"action": "extract_list", "title": "Livros", "selector": "article.product_pod",
+               "fields": ["titulo = h3 a @title", "preco = .price_color", "estoque = .availability", "link = h3 a @href"],
+               "save_as": "livros", "next_selector": "li.next a", "max_pages": 3}],
+    "options": {"rows_from": "livros"}}},
+  {"titulo": "Citações por tema (Leve, com parâmetro)", "params": [{"name": "tema", "value": "love"}], "artifact": {
+    "name": "Citações por tema", "engine": "http", "start_url": "https://quotes.toscrape.com/tag/{{params.tema}}/",
+    "params": [{"name": "tema", "label": "Tema", "required": true, "example": "love"}],
+    "steps": [{"action": "extract_list", "selector": "div.quote", "fields": ["texto = span.text", "autor = small.author"],
+               "save_as": "citacoes", "next_selector": "li.next a", "max_pages": 5}]}},
+  {"titulo": "Tabela de um produto (Leve)", "params": [], "artifact": {
+    "name": "Ficha do livro", "engine": "http",
+    "start_url": "https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html",
+    "steps": [{"action": "extract_text", "title": "Título", "selector": "div.product_main h1", "save_as": "titulo"},
+              {"action": "extract_table", "title": "Ficha", "selector": "table.table-striped", "save_as": "ficha"}]}},
+  {"titulo": "Login e coleta (Navegador)", "params": [], "artifact": {
+    "name": "Citações com login", "description": "O site aceita qualquer usuário e senha: preencha Minhas Chaves.",
+    "engine": "browser", "start_url": "https://quotes.toscrape.com/login",
+    "steps": [{"action": "fill", "title": "Usuário", "selector": "#username", "value": "{{secrets.SITE_USER}}"},
+              {"action": "fill", "title": "Senha", "selector": "#password", "value": "{{secrets.SITE_PASSWORD}}"},
+              {"action": "click", "title": "Entrar", "selector": "input[type=submit]"},
+              {"action": "assert", "title": "Logado", "contains": "Logout", "value": "o login não entrou"},
+              {"action": "extract_list", "selector": "div.quote", "fields": ["texto = span.text", "autor = small.author"],
+               "save_as": "citacoes", "next_selector": "li.next a", "max_pages": 2}]}},
+  {"titulo": "Página feita em JavaScript (Navegador)", "params": [], "artifact": {
+    "name": "Citações em JavaScript", "description": "O conteúdo só aparece com JavaScript: no Leve a lista vem vazia.",
+    "engine": "browser", "start_url": "https://quotes.toscrape.com/js/",
+    "steps": [{"action": "wait_for", "selector": "div.quote", "state": "visible"},
+              {"action": "extract_list", "selector": "div.quote", "fields": ["texto = span.text", "autor = small.author"],
+               "save_as": "citacoes", "next_selector": "li.next a", "max_pages": 3},
+              {"action": "screenshot", "title": "Tela final", "filename": "final"}]}},
+  {"titulo": "Rolagem infinita (Navegador)", "params": [], "artifact": {
+    "name": "Rolagem infinita", "engine": "browser", "start_url": "https://quotes.toscrape.com/scroll",
+    "steps": [{"action": "wait_for", "selector": "div.quote"},
+              {"action": "scroll", "amount": 5000}, {"action": "wait", "ms": 1500},
+              {"action": "scroll", "amount": 5000}, {"action": "wait", "ms": 1500},
+              {"action": "extract_list", "selector": "div.quote", "fields": ["texto = span.text", "autor = small.author"],
+               "save_as": "citacoes"}]}},
+  {"titulo": "Endereço interno bloqueado (erro esperado)", "params": [], "artifact": {
+    "name": "Bloqueio", "engine": "http", "start_url": "http://169.254.169.254/latest/meta-data/",
+    "steps": [{"action": "extract_text", "selector": "body", "save_as": "x"}]}}
+]

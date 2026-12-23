@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Web Pilot · Console Local</title>
+<style>
+  :root { color-scheme: dark; --bg:#141414; --s1:#1d1d1d; --s2:#262626; --tx:#ececec; --mu:#9a9a9a; --ac:#e8833a;
+          --ok:#4caf7a; --er:#e5534b; --wa:#d6a23a; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--tx); }
+  header { padding:12px 20px; border-bottom:1px solid var(--s2); display:flex; gap:12px; align-items:center; }
+  header h1 { font-size:16px; margin:0; } header span { color:var(--mu); font-size:12px; }
+  main { display:grid; grid-template-columns: minmax(420px, 44%) 1fr; gap:16px; padding:16px 20px; }
+  section { background:var(--s1); border-radius:10px; padding:14px; }
+  h2 { font-size:13px; margin:0 0 8px; color:var(--mu); font-weight:500; }
+  label { display:block; font-size:12px; color:var(--mu); margin:10px 0 4px; }
+  textarea, input, select { width:100%; background:var(--s2); color:var(--tx); border:0; border-radius:6px;
+          padding:8px; font:12px/1.4 ui-monospace, monospace; }
+  input, select { font-family:system-ui, sans-serif; font-size:13px; }
+  textarea#artifact { height:380px; } textarea#params { height:70px; }
+  .row { display:flex; gap:8px; } .row > * { flex:1; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  button { background:var(--s2); color:var(--tx); border:0; border-radius:6px; padding:8px 12px; cursor:pointer; font-size:13px; }
+  button.primary { background:var(--ac); color:#111; font-weight:600; }
+  button:disabled { opacity:.45; cursor:default; }
+  .status { font-weight:600; } .succeeded { color:var(--ok); } .failed, .cancelled { color:var(--er); }
+  .running, .queued { color:var(--wa); }
+  .events { max-height:260px; overflow:auto; font:12px/1.5 ui-monospace, monospace; }
+  .events div { padding:2px 0; border-bottom:1px solid var(--s2); }
+  .lv-warning { color:var(--wa); } .lv-error { color:var(--er); }
+  table { border-collapse:collapse; width:100%; font-size:12px; }
+  th, td { text-align:left; padding:4px 6px; border-bottom:1px solid var(--s2); vertical-align:top; max-width:360px;
+           overflow:hidden; text-overflow:ellipsis; }
+  th { color:var(--mu); font-weight:500; position:sticky; top:0; background:var(--s1); }
+  .scroll { max-height:340px; overflow:auto; }
+  pre { white-space:pre-wrap; word-break:break-word; font-size:12px; background:var(--s2); padding:8px; border-radius:6px;
+        max-height:300px; overflow:auto; margin:0; }
+  .error { background:#3a1d1b; color:#ffd2cf; padding:10px; border-radius:6px; margin:8px 0; }
+  .files a { color:var(--ac); margin-right:12px; } .files img { max-width:100%; border-radius:6px; margin-top:8px; }
+  .note { color:var(--mu); font-size:12px; }
+  .stack > * + * { margin-top:14px; }
+</style>
+</head>
+<body>
+<header><h1>Web Pilot · Console Local</h1><span id="info"></span></header>
+<main>
+  <div class="stack">
+    <section>
+      <h2>Rotina</h2>
+      <label for="example">Exemplo</label>
+      <select id="example"></select>
+      <label for="artifact">Rotina (JSON)</label>
+      <textarea id="artifact" spellcheck="false"></textarea>
+      <label for="params">Parâmetros da execução (JSON)</label>
+      <textarea id="params" spellcheck="false">[]</textarea>
+      <div class="bar">
+        <button class="primary" id="run">Executar</button>
+        <button id="cancel" disabled>Cancelar</button>
+        <button id="validate">Validar</button>
+        <button id="inspect">Inspecionar Página</button>
+      </div>
+    </section>
+    <section>
+      <h2>Minhas Chaves (só nesta tela, em memória)</h2>
+      <div class="row">
+        <div><label for="SITE_USER">Usuário do Site</label><input id="SITE_USER" autocomplete="off" value="teste"></div>
+        <div><label for="SITE_PASSWORD">Senha do Site</label><input id="SITE_PASSWORD" type="password" autocomplete="off" value="teste"></div>
+      </div>
+      <label for="GOOGLE_API_KEY">Chave Gemini (para Sugerir Passos)</label>
+      <input id="GOOGLE_API_KEY" type="password" autocomplete="off">
+      <label for="goal">Objetivo (para Sugerir Passos)</label>
+      <div class="row"><input id="goal" placeholder="ex.: pegar título e preço de todos os livros">
+        <button id="suggest" style="flex:0 0 auto">Sugerir Passos</button></div>
+    </section>
+  </div>
+  <div class="stack">
+    <section>
+      <h2>Execução <span id="status" class="status"></span></h2>
+      <div id="errorbox"></div>
+      <div class="events" id="events"><span class="note">Escolha um exemplo e clique em Executar.</span></div>
+    </section>
+    <section>
+      <h2 id="rowstitle">Dados</h2>
+      <div class="scroll" id="rows"></div>
+      <div class="files" id="files"></div>
+    </section>
+    <section>
+      <h2>Resposta Completa</h2>
+      <pre id="raw">-</pre>
+    </section>
+  </div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let examples = [], current = null, timer = null;
+
+function secrets() {
+  return Object.fromEntries(["SITE_USER", "SITE_PASSWORD", "GOOGLE_API_KEY"].map((k) => [k, $(k).value]));
+}
+function readJson(id) {
+  try { return JSON.parse($(id).value || "null"); }
+  catch (e) { showError({what: "O JSON de " + (id === "params" ? "parâmetros" : "rotina") + " é inválido.", why: e.message, fix: "Corrija o texto e tente de novo."}); throw e; }
+}
+function esc(v) { return String(v ?? "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function showError(err) {
+  $("errorbox").innerHTML = err ? `<div class="error"><b>${esc(err.code || "")}</b> ${esc(err.what || err.message || "")}<br>
+    ${err.why ? "Por quê: " + esc(err.why) + "<br>" : ""}${err.fix ? "Como corrigir: " + esc(err.fix) : ""}</div>` : "";
+}
+function showRaw(obj) { $("raw").textContent = JSON.stringify(obj, null, 2); }
+function table(rows) {
+  if (!Array.isArray(rows) || !rows.length) return '<span class="note">Sem linhas.</span>';
+  const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))];
+  return `<table><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr>` +
+    rows.map((r) => `<tr>${cols.map((c) => `<td title="${esc(r[c])}">${esc(r[c])}</td>`).join("")}</tr>`).join("") + "</table>";
+}
+async function post(url, body) {
+  const res = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  return res.json();
+}
+async function tool(name, args) {
+  showError(null);
+  const out = await post("/api/tool", {name, arguments: args, secrets: secrets()});
+  showRaw(out);
+  return out;
+}
+
+$("validate").onclick = async () => {
+  const out = await tool("webpilot_validate", {artifact_type: "routine", artifact: readJson("artifact")});
+  const lines = [...(out.errors || []), ...(out.warnings || [])].map((i) => `<div class="lv-${i.severity === "warning" ? "warning" : "error"}">${esc(i.path)}: ${esc(i.message)} — ${esc(i.fix)}</div>`);
+  $("events").innerHTML = out.valid ? '<div class="succeeded">Rotina válida.</div>' + lines.join("") : lines.join("") || esc(out.message);
+};
+$("inspect").onclick = async () => {
+  const art = readJson("artifact");
+  $("events").innerHTML = '<span class="note">Abrindo a página…</span>';
+  const out = await tool("webpilot_inspect_page", {start_url: art.start_url || "", engine: art.engine || "http"});
+  $("events").innerHTML = `<pre>${esc(out.message || JSON.stringify(out, null, 2))}</pre>`;
+};
+$("suggest").onclick = async () => {
+  const art = readJson("artifact");
+  $("events").innerHTML = '<span class="note">Pedindo sugestão à IA…</span>';
+  const out = await tool("webpilot_suggest_steps", {goal: $("goal").value, start_url: art.start_url || "", engine: art.engine || "http"});
+  if (out.steps) { art.steps = out.steps; $("artifact").value = JSON.stringify(art, null, 2); }
+  $("events").innerHTML = `<pre>${esc(out.message || "")}</pre>`;
+};
+$("run").onclick = async () => {
+  showError(null); $("rows").innerHTML = ""; $("files").innerHTML = ""; $("raw").textContent = "-";
+  const out = await post("/api/run", {artifact: readJson("artifact"), params: readJson("params"), secrets: secrets()});
+  if (!out.accepted) { showError({what: "O plugin não aceitou a execução.", why: out.message, fix: "Valide a rotina."}); return; }
+  current = out.execution_id; $("run").disabled = true; $("cancel").disabled = false;
+  clearInterval(timer); timer = setInterval(poll, 700); poll();
+};
+$("cancel").onclick = async () => { if (current) await post(`/api/run/${current}/cancel`, {}); };
+
+async function poll() {
+  const ex = await (await fetch(`/api/run/${current}`)).json();
+  $("status").textContent = ex.status; $("status").className = "status " + ex.status;
+  $("events").innerHTML = ex.events.map((e) => `<div class="lv-${e.level}">${e.timestamp.slice(11, 19)} [${esc(e.step)}] ${esc(e.type)} ${esc(e.message)}</div>`).join("");
+  $("events").scrollTop = 1e9;
+  $("files").innerHTML = ex.files.map((f) => `<a href="/api/run/${current}/files/${f.id}" target="_blank">${esc(f.filename)} (${Math.ceil(f.size / 1024)} KB)</a>`).join("") +
+    ex.files.filter((f) => f.filename.endsWith(".png")).map((f) => `<img src="/api/run/${current}/files/${f.id}" alt="${esc(f.filename)}">`).join("");
+  if (["succeeded", "failed", "cancelled"].includes(ex.status)) {
+    clearInterval(timer); $("run").disabled = false; $("cancel").disabled = true;
+    showError(ex.error);
+    if (ex.result) {
+      $("rowstitle").textContent = `Dados: ${ex.result.rows_name || ""} (${ex.result.row_count} linhas, ${ex.result.pages_visited} páginas, ${(ex.result.duration_ms / 1000).toFixed(1)} s)`;
+      $("rows").innerHTML = table(ex.result.rows);
+    }
+    showRaw({status: ex.status, result: ex.result, error: ex.error, heartbeats: ex.heartbeats, rejected: ex.rejected});
+  }
+}
+function load(i) {
+  const e = examples[i];
+  $("artifact").value = JSON.stringify(e.artifact, null, 2);
+  $("params").value = JSON.stringify(e.params || [], null, 2);
+}
+(async () => {
+  const info = await (await fetch("/api/info")).json();
+  $("info").textContent = `${info.name} ${info.version} · motor Navegador ${info.browser ? "ligado" : "desligado (só o Leve)"}`;
+  examples = await (await fetch("/exemplos.json")).json();
+  $("example").innerHTML = examples.map((e, i) => `<option value="${i}">${esc(e.titulo)}</option>`).join("");
+  $("example").onchange = (ev) => load(ev.target.value);
+  load(0);
+})();
+</script>
+</body>
+</html>

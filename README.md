@@ -18,6 +18,18 @@ python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 
 Para subir localmente: `NEXSTUDIO_JWKS_URL=<nexStudio>/.well-known/nexstudio-skills-jwks.json python app.py`.
 
+### Console de teste
+
+Uma tela local que faz o papel do nexStudio (tokens, API de execuções) para editar, validar e executar rotinas, com
+exemplos prontos em `dev/exemplos.json`:
+
+```bash
+.venv/bin/python dev/console.py                                            # só o motor Leve
+BROWSER_WS_ENDPOINT=ws://127.0.0.1:3999/ .venv/bin/python dev/console.py   # com o servidor de navegador abaixo
+```
+
+Abra `http://127.0.0.1:8790`. As chaves digitadas ficam só na memória do console.
+
 ### Motor Navegador
 
 O plugin não carrega navegador próprio: conecta no servidor indicado em `BROWSER_WS_ENDPOINT` (`ws://...`), declarado

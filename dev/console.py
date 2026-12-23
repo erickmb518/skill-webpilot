@@ -1,0 +1,166 @@
+# -*- coding: utf-8 -*-
+"""
+dev/console.py - Local test console: the plugin, a host API and a web page to edit and run routines.
+
+It plays the nexStudio on this machine, the same way the validation does (``nexstudio_skill.testing``): the plugin
+answers MCP over HTTP with tokens signed by a key made for the session, executions report to an in-memory host API,
+and the page calls the plugin tools (validate, inspect, suggest, execute, cancel). Nothing here goes to production.
+
+    .venv/bin/python dev/console.py            # http://127.0.0.1:8790
+    BROWSER_WS_ENDPOINT=ws://127.0.0.1:3999/ .venv/bin/python dev/console.py   # with the Browser engine
+
+The person's keys typed on the page go to the plugin in ``X-User-Secrets`` and stay in memory only.
+"""
+import base64
+import json
+import os
+import sys
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+import uvicorn
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import FileResponse, JSONResponse, Response
+from starlette.routing import Route
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from app import skill  # noqa: E402
+from nexstudio_skill.contract.tools import HEADER_HOST_TOKEN, HEADER_HOST_URL, HEADER_USER_SECRETS  # noqa: E402
+from nexstudio_skill.local_host import LocalHost  # noqa: E402
+from nexstudio_skill.testing import local_harness  # noqa: E402
+
+HERE = Path(__file__).resolve().parent
+PORT = int(os.environ.get("CONSOLE_PORT", "8790"))
+RUN_TOKEN_TTL = 1800
+
+
+class NamedFilesHost(LocalHost):
+    """Host API that also remembers the name of each uploaded file, for the download links of the page."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.names: Dict[str, Dict[str, str]] = {}
+
+    async def _upload(self, request: Request) -> Response:
+        response = await super()._upload(request)
+        if response.status_code == 200:
+            body = json.loads(bytes(response.body))
+            self.names.setdefault(request.path_params["eid"], {})[body["id"]] = body["filename"]
+        return response
+
+
+class Console:
+    """Routes of the page over a running plugin and host API."""
+
+    def __init__(self, client: Any, host: NamedFilesHost, host_url: str) -> None:
+        self.client, self.host, self.host_url = client, host, host_url
+        self.domain = skill.manifest.mcp.domain
+        self.artifact_type = skill.manifest.artifact_types[0]
+
+    @staticmethod
+    def _secrets_header(secrets: Optional[Dict[str, str]]) -> Dict[str, str]:
+        filled = {k: v for k, v in (secrets or {}).items() if isinstance(v, str) and v}
+        if not filled:
+            return {}
+        raw = base64.urlsafe_b64encode(json.dumps(filled).encode()).decode().rstrip("=")
+        return {HEADER_USER_SECRETS: raw}
+
+    async def _call(self, name: str, arguments: Dict[str, Any], extra: Dict[str, str]) -> Dict[str, Any]:
+        if not self.client.skill_id:
+            await self.client.fetch_manifest()  # the plugin id is the audience of the call tokens
+        outcome = await self.client.call_tool(name, arguments, extra_headers=extra)
+        if not outcome.ok:
+            return {"ok": False, "message": outcome.error or "a ferramenta falhou"}
+        return outcome.structured or {"ok": True}
+
+    async def page(self, request: Request) -> Response:
+        return FileResponse(HERE / "console.html")
+
+    async def examples(self, request: Request) -> Response:
+        return FileResponse(HERE / "exemplos.json")
+
+    async def info(self, request: Request) -> Response:
+        browser = bool((os.environ.get("BROWSER_WS_ENDPOINT") or "").strip())
+        return JSONResponse({"name": skill.manifest.name, "version": skill.manifest.version, "browser": browser})
+
+    async def tool(self, request: Request) -> Response:
+        body = await request.json()
+        name = str(body.get("name") or "")
+        if not name.startswith(f"{self.domain}_") or name.endswith(("_execute", "_cancel")):
+            return JSONResponse({"ok": False, "message": "ferramenta não permitida nesta tela"}, status_code=400)
+        return JSONResponse(await self._call(name, body.get("arguments") or {},
+                                             self._secrets_header(body.get("secrets"))))
+
+    async def start(self, request: Request) -> Response:
+        body = await request.json()
+        execution = self.host.create(self.artifact_type.result_schema)
+        headers = {HEADER_HOST_URL: self.host_url, HEADER_HOST_TOKEN: self.host.token(execution.id, RUN_TOKEN_TTL),
+                   **self._secrets_header(body.get("secrets"))}
+        answer = await self._call(f"{self.domain}_execute", {
+            "execution_id": execution.id, "artifact_type": self.artifact_type.type,
+            "artifact": body.get("artifact") or {}, "input": {"params": body.get("params") or []},
+            "run_version": "draft"}, headers)
+        if answer.get("ok") is False:
+            execution.move("failed")
+            return JSONResponse({"accepted": False, "message": answer.get("message")}, status_code=422)
+        return JSONResponse({"accepted": True, "execution_id": execution.id})
+
+    def _execution(self, request: Request) -> Any:
+        return self.host.executions.get(request.path_params["eid"])
+
+    async def status(self, request: Request) -> Response:
+        execution = self._execution(request)
+        if execution is None:
+            return JSONResponse({"message": "execução não encontrada"}, status_code=404)
+        names = self.host.names.get(execution.id, {})
+        return JSONResponse({"status": execution.status, "events": execution.events, "result": execution.result,
+                             "error": execution.error, "heartbeats": execution.heartbeats,
+                             "rejected": execution.rejected,
+                             "files": [{"id": fid, "filename": names.get(fid, fid), "size": len(data)}
+                                       for fid, data in execution.files.items()]})
+
+    async def file(self, request: Request) -> Response:
+        execution = self._execution(request)
+        data = execution.files.get(request.path_params["fid"]) if execution else None
+        if data is None:
+            return JSONResponse({"message": "arquivo não encontrado"}, status_code=404)
+        name = self.host.names.get(execution.id, {}).get(request.path_params["fid"], "arquivo")
+        kind = "image/png" if name.endswith(".png") else "application/octet-stream"
+        disposition = "inline" if kind == "image/png" else f'attachment; filename="{name}"'
+        return Response(data, media_type=kind, headers={"Content-Disposition": disposition})
+
+    async def cancel(self, request: Request) -> Response:
+        execution = self._execution(request)
+        if execution is None:
+            return JSONResponse({"message": "execução não encontrada"}, status_code=404)
+        execution.cancel_requested = True
+        await self._call(f"{self.domain}_cancel", {"execution_id": execution.id}, {})
+        return JSONResponse({"ok": True})
+
+    def app(self) -> Starlette:
+        return Starlette(routes=[
+            Route("/", self.page), Route("/exemplos.json", self.examples), Route("/api/info", self.info),
+            Route("/api/tool", self.tool, methods=["POST"]), Route("/api/run", self.start, methods=["POST"]),
+            Route("/api/run/{eid}", self.status), Route("/api/run/{eid}/cancel", self.cancel, methods=["POST"]),
+            Route("/api/run/{eid}/files/{fid}", self.file),
+        ])
+
+
+def main() -> None:
+    """Start the plugin and the host API on random local ports, then the page on ``CONSOLE_PORT``."""
+    import nexstudio_skill.testing as testing
+
+    testing.LocalHost = NamedFilesHost  # the harness builds the host API: use the one that keeps file names
+    with local_harness(skill) as (client, conformance, plugin_url):
+        host = conformance.host
+        assert isinstance(host, NamedFilesHost)
+        console = Console(client, host, conformance.host_url)
+        print(f"Plugin em {plugin_url} | Console em http://127.0.0.1:{PORT}", flush=True)
+        uvicorn.run(console.app(), host="127.0.0.1", port=PORT, log_level="warning")
+
+
+if __name__ == "__main__":
+    main()
