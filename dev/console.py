@@ -22,7 +22,7 @@ import httpx
 import uvicorn
 from starlette.applications import Starlette
 from starlette.requests import Request
-from starlette.responses import FileResponse, JSONResponse, Response
+from starlette.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -152,15 +152,25 @@ class Console:
         return JSONResponse({"token": self.client.token(purpose=PURPOSE_PANEL, ttl=300), "expires_in": 300})
 
     async def plugin_proxy(self, request: Request) -> Response:
-        """The plugin behind ``/plugin/`` (only this port is forwarded to the person's machine)."""
+        """The plugin behind ``/plugin/`` (only this port is forwarded to the person's machine); streams pass through."""
         headers = {k: v for k, v in request.headers.items() if k.lower() in ("authorization", "content-type",
                    "access-control-request-method", "access-control-request-headers", "origin")}
-        async with httpx.AsyncClient(timeout=60) as http:
-            res = await http.request(request.method, f"{self.plugin_url}/{request.path_params['path']}",
-                                     headers=headers, content=await request.body())
+        client = httpx.AsyncClient(timeout=httpx.Timeout(60, read=None))
+        upstream = client.build_request(request.method, f"{self.plugin_url}/{request.path_params['path']}",
+                                        headers=headers, content=await request.body())
+        res = await client.send(upstream, stream=True)
         keep = {k: v for k, v in res.headers.items() if k.lower() in ("content-type", "cache-control",
                 "x-studio-version", "referrer-policy") or k.lower().startswith("access-control-")}
-        return Response(res.content, status_code=res.status_code, headers=keep)
+
+        async def body() -> Any:
+            try:
+                async for chunk in res.aiter_raw():
+                    yield chunk
+            finally:
+                await res.aclose()
+                await client.aclose()
+
+        return StreamingResponse(body(), status_code=res.status_code, headers=keep)
 
     async def chat(self, request: Request) -> Response:
         body = await request.json()

@@ -1,5 +1,16 @@
 # Histórico de versões — Web Pilot
 
+## 0.3.1 — 2026-12-23
+
+- **Tela fluida:** a tela do Estúdio chega por transmissão contínua (`/panels/studio/stream`): o navegador manda um quadro
+  a cada mudança, em vez de o painel pedir uma imagem a cada 600 ms. Sem a transmissão, o painel volta a pedir imagens.
+- **Rolagem sem espera:** rolar não espera mais quase um segundo por passo, e rolagens seguidas viram um passo só.
+- **Digitar na tela:** com a tela em foco, o que você digita vai direto para a página. Ao parar de digitar ou apertar
+  Enter, o campo vira um passo. Um login digitado à mão vira a chave (`{{secrets.*}}`), e um campo que contém o login não
+  é gravado.
+- **Outra Janela e Tela Cheia:** o navegador pode abrir numa janela separada, com os passos ao lado, e o painel avisa que
+  ele está lá. Quando a moldura do nexStudio não permite abrir janela, o painel usa a Tela Cheia.
+
 ## 0.3.0 — 2026-12-23
 
 - **Estúdio ao vivo:** painel próprio na tela da rotina com o navegador em tempo real. Clicar, digitar, escolher e

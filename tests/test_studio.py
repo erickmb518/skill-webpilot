@@ -142,3 +142,48 @@ def test_console_chat_runs_tools_and_drops_images() -> None:
     assert any("inlineData" in p for p in sent[1]["contents"][-1]["parts"])
     assert "AAAA" not in json.dumps(out["history"]) and len(out["trace"]) == 2
     assert asyncio.run(chat_turn([], "oi", "", call_tool))["reply"].startswith("Preencha a Chave Gemini")
+
+
+def test_scrolling_in_a_row_is_one_step() -> None:
+    session = StudioSession(key=("cbr", "ana"), engine=FakeEngine(), start_url="https://site.com/")
+    for amount in (300, 200, -100):
+        session.add_step({"action": "scroll", "title": "Rolar página", "amount": amount})
+    session.add_step({"action": "click", "selector": "#b"})
+    session.add_step({"action": "scroll", "amount": 50})
+    assert [s.get("amount") for s in session.steps] == [400, None, 50]
+
+
+def test_screen_stream_sends_new_frames_and_stops_with_the_session() -> None:
+    from webpilot_core.studio.screencast import Screencast, stream
+
+    async def scenario() -> None:
+        cast = Screencast(context=None, page=None, width=10, height=10)
+        cast.failed = False
+        cast._cdp = object()  # pretend the browser screencast is running
+        cast.publish(b"one")
+        state = {"open": True}
+        got: List[bytes] = []
+
+        async def consume() -> None:
+            async for chunk in stream(cast, lambda: None, lambda: state["open"], seconds=5):
+                got.append(chunk)
+
+        task = asyncio.create_task(consume())
+        await asyncio.sleep(0.05)
+        cast.publish(b"two")
+        await asyncio.sleep(0.05)
+        state["open"] = False  # studio closed or reopened: the stream ends instead of hanging on the old page
+        await asyncio.wait_for(task, 3)
+        assert got == [(3).to_bytes(4, "big") + b"one", (3).to_bytes(4, "big") + b"two"]
+
+    asyncio.run(scenario())
+
+
+def test_typing_on_the_screen_never_records_a_login() -> None:
+    from webpilot_core.studio.actions import _screen_value
+
+    secret = {"SITE_USER": "ana", "SITE_PASSWORD": "s3nha"}.get
+    assert _screen_value("ana", secret) == "{{secrets.SITE_USER}}"
+    assert _screen_value("s3nha", secret) == "{{secrets.SITE_PASSWORD}}"
+    assert _screen_value("anax", secret) is None and _screen_value("xs3nhax", secret) is None
+    assert _screen_value("livros", secret) == "livros" and _screen_value("livros", None) == "livros"

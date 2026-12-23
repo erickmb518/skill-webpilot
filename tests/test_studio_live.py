@@ -34,6 +34,11 @@ def test_studio_records_login_and_extraction() -> None:
         assert any("#user" in line for line in seen["lines"])
         await actions.perform(session, StudioAction(action="fill", selector="#user", value_from="SITE_USER"), secret)
         await actions.perform(session, StudioAction(action="fill", selector="#pass", value="digitada"), secret)
+        await session.page.focus("#user")
+        await actions.perform(session, StudioAction(action="type", text="x"), secret)
+        typed = await actions.perform(session, StudioAction(action="commit_typing"), secret)
+        assert typed["step"] is None and "anax" not in str(session.steps)  # the login typed into is never recorded
+        assert len([s for s in session.steps if s["selector"] == "#user"]) == 1
         await actions.perform(session, StudioAction(action="click", selector="#go"), secret)
         box = await session.page.locator("b.nome").first.bounding_box()
         picked = await actions.pick(session, int(box["x"] + 2), int(box["y"] + 2))

@@ -28,7 +28,8 @@ PREVIEW_ROWS = 10
 EXTRACT_ACTIONS = ("extract_text", "extract_attribute", "extract_table", "extract_list", "assert")
 SKIP_ON_REPLAY = ("screenshot", "download")
 ValueFrom = Literal["typed", "SITE_USER", "SITE_PASSWORD", "param"]
-ActionName = Literal["click_at", "click", "fill", "select", "press", "scroll", "goto", "back", "wait_for"]
+ActionName = Literal["click_at", "click", "fill", "select", "press", "scroll", "goto", "back", "wait_for", "type",
+                     "commit_typing"]
 
 
 F = TypeVar("F", bound=Callable[..., Awaitable[Any]])
@@ -58,6 +59,7 @@ class StudioAction(BaseModel):
     selector: str = Field("", max_length=500, description="Seletor CSS do elemento.")
     element: Optional[int] = Field(None, ge=1, le=500, description="Número do elemento na última leitura da tela.")
     value: str = Field("", max_length=2000, description="Texto a digitar ou opção a escolher.")
+    text: str = Field("", max_length=500, description="Teclas digitadas direto na tela (type).")
     value_from: ValueFrom = Field("typed", description="Como o valor fica gravado no passo.")
     param: str = Field("", max_length=32, description="Nome do parâmetro, quando value_from é param.")
     key: str = Field("", max_length=40, description="Tecla (Enter, Tab, Escape...).")
@@ -171,8 +173,30 @@ async def perform(session: StudioSession, req: StudioAction, secret: Callable[[s
                 new["selector"] = selector
             step = _record(session, new, req.record)
         elif req.action == "scroll":
-            await engine.scroll(req.amount or 800)
+            await page.mouse.wheel(0, req.amount or 800)  # no pause: the screen stream shows the result
+            engine._changed()
             step = _record(session, {"action": "scroll", "title": "Rolar página", "amount": req.amount or 800}, req.record)
+        elif req.action == "type":
+            await page.keyboard.type(req.text)  # typing on the screen; the field becomes a step on commit_typing
+            engine._changed()
+        elif req.action == "commit_typing":
+            focused = await page.evaluate(page_js.FOCUSED)
+            if not focused or focused.get("kind") != "field":
+                return {"ok": True, "message": "Nada a gravar: nenhum campo com foco.", "step": None, "url": page.url}
+            typed = await page.evaluate("(s) => { const e = document.querySelector(s); return e ? (e.value ?? e.innerText ?? '') : ''; }",
+                                        focused["selector"])
+            recorded = "{{secrets.SITE_PASSWORD}}" if focused.get("password") else _screen_value(str(typed), secret)
+            if recorded is None:
+                return {"ok": True, "step": None, "url": page.url, "message": "Não gravei este campo: ele contém o seu "
+                        "login. Clique nele e use Gravar Como Usuário do Site ou Senha do Site."}
+            last = session.steps[-1] if session.steps else None
+            if last and last.get("action") == "fill" and last.get("selector") == focused["selector"] and req.record:
+                last["value"] = recorded  # keep typing in the same field: one step
+                step = last
+            else:
+                step = _record(session, {"action": "fill", "title": "Preencher senha" if focused.get("password")
+                                         else "Preencher campo", "selector": focused["selector"], "value": recorded},
+                               req.record)
         elif req.action == "goto":
             await resolve_public_async(req.url)
             await engine.goto(req.url, TIMEOUT_MS)
@@ -195,6 +219,8 @@ async def perform(session: StudioSession, req: StudioAction, secret: Callable[[s
 
 async def frame(session: StudioSession) -> bytes:
     """Current screen as JPEG (the visible part); the last good frame while the page is busy."""
+    if session.cast is not None and session.cast.frame and session.cast.native:
+        return session.cast.frame
     try:
         session.last_frame = await session.page.screenshot(type="jpeg", quality=FRAME_QUALITY, timeout=5000)
     except Exception:  # noqa: BLE001 - navigation in progress: keep showing the previous frame
@@ -211,6 +237,17 @@ async def look(session: StudioSession, limit: int = 60) -> Dict[str, Any]:
     lines = [f"{n}. [{e['kind']}] {e['text'] or e.get('label') or e['tag']} → {e['selector']}"
              + ("" if e.get("in_view") else " (fora da tela)") for n, e in enumerate(session.elements, start=1)]
     return {"url": session.page.url, "title": title, "elements": session.elements, "lines": lines}
+
+
+def _screen_value(typed: str, secret: Any) -> Optional[str]:
+    """What typing on the screen records: a login typed by hand becomes its key, a value holding one is not recorded."""
+    for name in ("SITE_PASSWORD", "SITE_USER"):
+        value = secret(name) if secret else None
+        if value and typed == value:
+            return "{{secrets.%s}}" % name
+        if value and value in typed:
+            return None
+    return typed[:2000]
 
 
 def _field_name(chain: str) -> str:

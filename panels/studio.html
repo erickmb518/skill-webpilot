@@ -18,8 +18,12 @@
   #addr { flex:1; min-width:200px; }
   .wrap { display:grid; grid-template-columns: 1fr 300px; gap:8px; padding:8px; }
   .screen { align-self:start; position:relative; background:#000; border-radius:8px; overflow:hidden; min-height:200px; }
-  .screen img { display:block; width:100%; cursor:crosshair; user-select:none; }
-  .mode-extract .screen img { cursor:cell; } .mode-next .screen img { cursor:alias; }
+  .screen canvas { display:block; width:100%; cursor:crosshair; user-select:none; outline:none; }
+  .screen canvas:focus { box-shadow: inset 0 0 0 2px var(--ac); }
+  .mode-extract .screen canvas { cursor:cell; } .mode-next .screen canvas { cursor:alias; }
+  .full .wrap { grid-template-columns: 1fr; } .full .side { display:none; } .full.steps-open .side { display:flex; }
+  .detached { padding:24px; text-align:center; color:var(--mu); } .detached .row { justify-content:center; }
+  body.window .wrap { grid-template-columns: 1fr 320px; }
   .side { display:flex; flex-direction:column; gap:8px; min-width:0; }
   .card { background:var(--s1); border-radius:8px; padding:10px; }
   .card h3 { margin:0 0 6px; font-size:12px; color:var(--mu); font-weight:500; }
@@ -45,6 +49,10 @@
   <div class="row"><input id="startUrl" placeholder="https://site.com.br/pagina"><button class="primary" id="openBtn">Abrir Estúdio</button></div>
   <div class="row" id="replayRow" hidden><label><input type="checkbox" id="replay" checked> Reproduzir os passos atuais da rotina</label></div>
 </div>
+<div id="detached" class="detached" hidden>
+  <p>O navegador está aberto em outra janela.</p>
+  <div class="row"><button class="primary" id="focusPopBtn">Ir para a Janela</button><button id="reattachBtn">Trazer de Volta</button></div>
+</div>
 <div id="live" hidden>
   <div class="bar">
     <button id="backBtn" title="Voltar uma página">Voltar</button>
@@ -55,11 +63,14 @@
     </div>
     <label><input type="checkbox" id="record" checked> Gravar</label>
     <button id="enterBtn" title="Apertar Enter na página">Enter</button>
+    <button id="fullBtn" title="Usar toda a largura para a página">Tela Cheia</button>
+    <button id="stepsBtn" hidden>Passos</button>
+    <button id="popBtn" title="Abrir o navegador em outra janela">Outra Janela</button>
     <button id="closeBtn">Fechar</button>
   </div>
   <div id="msg" class="msg"></div>
   <div class="wrap">
-    <div class="screen"><img id="screen" alt="Tela do navegador ao vivo"></div>
+    <div class="screen"><canvas id="screen" tabindex="0" width="1366" height="900" aria-label="Tela do navegador ao vivo: clique, role e digite"></canvas></div>
     <div class="side">
       <div class="card" id="fieldCard" hidden>
         <h3 id="fieldLabel">Campo</h3>
@@ -90,7 +101,12 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   let token = "", data = {}, editable = false, mode = "navigate", info = null, version = -1, busy = false, frameBusy = false;
-  let lastNotice = "", lastUrl = null, wheel = 0, wheelTimer = null, markingNext = false, steps = [], params = [];
+  let lastNotice = "", wheel = 0, wheelBusy = false, markingNext = false, steps = [], params = [];
+  let streamAbort = null, popup = null, typed = "", typeTimer = null, commitTimer = null, drawing = false, pending = null;
+  const isWindow = new URLSearchParams(location.search).get("janela") === "1" && !!window.opener;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const toParent = (msg) => { if (isWindow) window.opener.postMessage(msg, "*"); else if (parent !== window) parent.postMessage(msg, "*"); };
+  if (isWindow) document.body.classList.add("window");
 
   window.addEventListener("message", (ev) => {
     const m = ev.data || {};
@@ -101,9 +117,25 @@
       $("replayRow").hidden = !(item.steps || []).length;
       $("saveBtn").hidden = !editable;
       resize(); refreshState();
-    } else if (m.type === "nexstudio:token") { token = m.token; }
+    } else if (m.type === "nexstudio:token") {
+      token = m.token;
+      if (popup && !popup.closed) popup.postMessage({type: "studio:token", token, data, editable}, "*");
+    } else if (m.type === "studio:hello" && popup && ev.source === popup) {
+      popup.postMessage({type: "studio:token", token, data, editable}, "*");
+    } else if (m.type === "studio:token" && isWindow) {
+      const first = !token; token = m.token; data = m.data || {}; editable = !!m.editable;
+      $("saveBtn").hidden = !editable; if (first) refreshState();
+    } else if (m.type === "studio:save" && popup && ev.source === popup) {
+      parent.postMessage({type: "nexstudio:save", changes: m.changes}, "*");
+    }
   });
-  const resize = () => parent.postMessage({type: "nexstudio:resize", height: $("live").hidden ? 260 : 860}, "*");
+  if (isWindow) window.opener.postMessage({type: "studio:hello"}, "*");
+  function resize() {
+    if (isWindow || parent === window) return;
+    let height = $("live").hidden ? ($("detached").hidden ? 260 : 160) : 860;
+    if (!$("live").hidden && document.body.classList.contains("full")) height = Math.min(2000, Math.round(innerWidth * 900 / 1366) + 120);
+    parent.postMessage({type: "nexstudio:resize", height}, "*");
+  }
   const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
   function say(text, ok = true) { $("msg").className = "msg " + (ok ? "ok" : "err"); $("msg").textContent = text || ""; }
   function fail(body) { say([body.what || body.message, body.why && "Por quê: " + body.why, body.fix && "Como corrigir: " + body.fix].filter(Boolean).join(" "), false); }
@@ -119,7 +151,12 @@
   }
   async function run(fn) { if (busy) return; busy = true; try { await fn(); } catch (e) { /* shown by fail */ } finally { busy = false; } }
 
-  function show(open) { $("start").hidden = open; $("live").hidden = !open; resize(); }
+  function show(open) {
+    const away = !!(popup && !popup.closed);
+    const was = $("live").hidden;
+    $("start").hidden = open || away; $("live").hidden = !open || away; $("detached").hidden = !away;
+    if (was !== $("live").hidden) { resize(); if (streamAbort) streamAbort.abort(); }
+  }
   function apply(st) {
     if (!st.open) { show(false); return; }
     show(true);
@@ -144,28 +181,58 @@
     if (up !== undefined && +up > 0) run(async () => { await api("steps", {operation: "move", index: +up, to: +up - 1}); await refreshState(); });
   };
 
-  async function pollFrame() {
-    if (!$("live").hidden && token && !frameBusy && !document.hidden) {
-      frameBusy = true;
+  function draw(bytes) {
+    pending = bytes;
+    if (drawing) return;
+    drawing = true;
+    (async () => {
+      while (pending) {
+        const chunk = pending; pending = null;
+        try {
+          const bmp = await createImageBitmap(new Blob([chunk], {type: "image/jpeg"}));
+          const c = $("screen");
+          if (c.width !== bmp.width || c.height !== bmp.height) { c.width = bmp.width; c.height = bmp.height; }
+          c.getContext("2d").drawImage(bmp, 0, 0); bmp.close();
+        } catch (e) {}
+      }
+      drawing = false;
+    })();
+  }
+  async function streamLoop() {
+    for (;;) {
+      if ($("live").hidden || !token || document.hidden) { await sleep(400); continue; }
       try {
-        const res = await api("frame");
-        if (res.ok) {
-          const url = URL.createObjectURL(await res.blob());
-          $("screen").onload = () => { if (lastUrl) URL.revokeObjectURL(lastUrl); lastUrl = url; };
-          $("screen").src = url;
-          if (+res.headers.get("X-Studio-Version") !== version) refreshState();
-        } else if (res.status === 422) { show(false); }
-      } catch (e) {} finally { frameBusy = false; }
+        streamAbort = new AbortController();
+        const res = await fetch("studio/stream", {headers: {"Authorization": "Bearer " + token}, signal: streamAbort.signal});
+        if (res.status === 422) { show(false); await sleep(1000); continue; }
+        if (!res.ok || !res.body) throw new Error("sem transmissão");
+        const reader = res.body.getReader();
+        let buf = new Uint8Array(0);
+        for (;;) {
+          const {value, done} = await reader.read();
+          if (done || $("live").hidden) { reader.cancel().catch(() => {}); break; }
+          const joined = new Uint8Array(buf.length + value.length); joined.set(buf); joined.set(value, buf.length); buf = joined;
+          while (buf.length >= 4) {
+            const n = ((buf[0] << 24) | (buf[1] << 16) | (buf[2] << 8) | buf[3]) >>> 0;
+            if (buf.length < 4 + n) break;
+            draw(buf.slice(4, 4 + n)); buf = buf.slice(4 + n);
+          }
+        }
+      } catch (e) {
+        if (e && e.name === "AbortError") continue;
+        try { const res = await api("frame"); if (res.ok) draw(new Uint8Array(await res.arrayBuffer())); } catch (x) {}
+        await sleep(700);
+      }
     }
-    setTimeout(pollFrame, 600);
   }
   setInterval(refreshState, 2500);
 
   function point(ev) {
-    const img = $("screen");
-    return {x: Math.round(ev.offsetX * img.naturalWidth / img.clientWidth), y: Math.round(ev.offsetY * img.naturalHeight / img.clientHeight)};
+    const c = $("screen");
+    return {x: Math.round(ev.offsetX * c.width / c.clientWidth), y: Math.round(ev.offsetY * c.height / c.clientHeight)};
   }
   $("screen").addEventListener("click", (ev) => run(async () => {
+    $("screen").focus();
     const p = point(ev);
     if (markingNext) {
       markingNext = false; document.body.classList.remove("mode-next");
@@ -184,10 +251,42 @@
     await refreshState();
   }));
   $("screen").addEventListener("wheel", (ev) => {
-    ev.preventDefault(); wheel += ev.deltaY; clearTimeout(wheelTimer);
-    wheelTimer = setTimeout(() => { const amount = Math.round(wheel); wheel = 0;
-      run(async () => { await api("act", {action: "scroll", amount, record: $("record").checked}); await refreshState(); }); }, 350);
+    ev.preventDefault(); wheel += ev.deltaY;
+    if (wheelBusy) return;
+    wheelBusy = true;
+    setTimeout(async () => {
+      const amount = Math.round(wheel); wheel = 0;
+      try { if (amount) await api("act", {action: "scroll", amount, record: $("record").checked}); } catch (e) {}
+      wheelBusy = false;
+    }, 90);
   }, {passive: false});
+  const SPECIAL = ["Enter", "Tab", "Backspace", "Delete", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"];
+  async function flushTyping() {
+    clearTimeout(typeTimer); typeTimer = null;
+    if (!typed) return;
+    const text = typed; typed = "";
+    try { await api("act", {action: "type", text, record: false}); } catch (e) {}
+  }
+  $("screen").addEventListener("keydown", async (ev) => {
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    const printable = ev.key.length === 1;
+    if (!printable && !SPECIAL.includes(ev.key)) return;
+    ev.preventDefault();
+    clearTimeout(commitTimer);
+    if (printable) { typed += ev.key; if (!typeTimer) typeTimer = setTimeout(flushTyping, 120); }
+    else {
+      await flushTyping();
+      const record = ev.key === "Enter" && $("record").checked;
+      if (record) await api("act", {action: "commit_typing", record: true}).catch(() => {});
+      await api("act", {action: "press", key: ev.key, record}).catch(() => {});
+      if (record) refreshState();
+      return;
+    }
+    commitTimer = setTimeout(async () => {
+      await flushTyping();
+      if ($("record").checked) { await api("act", {action: "commit_typing", record: true}).catch(() => {}); refreshState(); }
+    }, 900);
+  });
 
   function openField(f) {
     info = f; $("fieldCard").hidden = false;
@@ -196,7 +295,7 @@
     $("fieldValue").type = f.password ? "password" : "text"; $("fieldValue").value = "";
     $("fieldFrom").value = f.password ? "SITE_PASSWORD" : "typed"; $("paramRow").hidden = true;
     if (f.kind === "select") $("optionValue").innerHTML = (f.options || []).map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join("");
-    if (f.kind !== "select") $("fieldValue").focus();
+    $("screen").focus();  // type on the screen, or use this card to record as key or parameter
   }
   $("fieldFrom").onchange = () => { $("paramRow").hidden = $("fieldFrom").value !== "param"; };
   async function fill(enter) {
@@ -233,7 +332,7 @@
     say("Abrindo o navegador…");
     const out = await api("open", {start_url: $("startUrl").value.trim(), steps: $("replay").checked ? item.steps : null,
       params: (item.params || []).map((p) => p.name), replay: $("replay").checked && !$("replayRow").hidden});
-    version = -1; apply(out); say(out.replay ? out.replay.message : "Estúdio aberto.");
+    version = -1; if (streamAbort) streamAbort.abort(); apply(out); say(out.replay ? out.replay.message : "Estúdio aberto.");
   });
   $("goBtn").onclick = () => run(async () => { const out = await api("act", {action: "goto", url: $("addr").value.trim(), record: $("record").checked}); say(out.message); await refreshState(); });
   $("addr").addEventListener("keydown", (ev) => { if (ev.key === "Enter") $("goBtn").click(); });
@@ -248,10 +347,29 @@
     const merged = [...(item.params || []), ...st.routine.params.filter((p) => !known.has(p.name))];
     const changes = {steps: st.steps, engine: "browser", params: merged};
     if (st.routine.start_url && !(item.start_url || "").includes("{{")) changes.start_url = st.routine.start_url;
-    parent.postMessage({type: "nexstudio:save", changes}, "*");
+    toParent(isWindow ? {type: "studio:save", changes} : {type: "nexstudio:save", changes});
     say(`${st.steps.length} passo(s) enviados ao editor.`);
   });
-  pollFrame();
+  $("fullBtn").onclick = () => {
+    const on = document.body.classList.toggle("full");
+    $("fullBtn").textContent = on ? "Sair da Tela Cheia" : "Tela Cheia"; $("stepsBtn").hidden = !on; resize();
+  };
+  $("stepsBtn").onclick = () => document.body.classList.toggle("steps-open");
+  $("popBtn").hidden = isWindow;
+  $("popBtn").onclick = () => {
+    popup = window.open(location.href.split("?")[0] + "?janela=1", "webpilot_estudio", "popup=yes,width=1440,height=940,resizable=yes");
+    if (!popup) {
+      say("Esta tela não permite abrir outra janela; usei a Tela Cheia no lugar.", false);
+      if (!document.body.classList.contains("full")) $("fullBtn").click();
+      return;
+    }
+    show(true);
+    const watch = setInterval(() => { if (!popup || popup.closed) { clearInterval(watch); popup = null; refreshState(); show(true); } }, 1000);
+  };
+  $("focusPopBtn").onclick = () => popup && popup.focus();
+  $("reattachBtn").onclick = () => { if (popup) popup.close(); popup = null; refreshState(); };
+  window.addEventListener("resize", () => { if (document.body.classList.contains("full")) resize(); });
+  streamLoop();
 })();
 </script>
 </body>

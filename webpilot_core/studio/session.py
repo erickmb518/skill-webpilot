@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 from webpilot_core.engines.browser_engine import BrowserEngine
 from webpilot_core.errors import PilotError
+from webpilot_core.studio.screencast import Screencast
 
 MAX_SESSIONS = 6
 IDLE_SECONDS = 600
@@ -38,6 +39,7 @@ class StudioSession:
     touched: float = field(default_factory=time.monotonic)
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     last_frame: bytes = b""
+    cast: Optional[Screencast] = None
 
     @property
     def page(self) -> Any:
@@ -60,6 +62,11 @@ class StudioSession:
             raise PilotError("TOO_MANY_STEPS", "A rotina do estúdio chegou ao limite de passos.",
                              f"O estúdio grava até {MAX_STEPS} passos.",
                              "Envie os passos ao editor e divida a tarefa em rotinas menores.")
+        last = self.steps[-1] if self.steps else None
+        if index is None and step.get("action") == "scroll" and last and last.get("action") == "scroll":
+            last["amount"] = max(-20000, min(20000, int(last.get("amount") or 0) + int(step.get("amount") or 0)))
+            self.changed()
+            return len(self.steps) - 1  # scrolling in a row is one step
         position = len(self.steps) if index is None else max(0, min(index, len(self.steps)))
         self.steps.insert(position, step)
         self.changed()
@@ -128,6 +135,8 @@ class StudioStore:
         session = self._sessions.pop(key, None)
         if session is None:
             return False
+        if session.cast is not None:
+            await session.cast.stop()
         await session.engine.close()
         return True
 

@@ -7,6 +7,8 @@ from typing import Any, Callable, Dict, List, Literal, Optional
 from webpilot_core.engines.browser_engine import BrowserEngine
 from webpilot_core.errors import PilotError
 from webpilot_core.studio.actions import TIMEOUT_MS, replay
+from webpilot_core.engines.base import DEFAULT_VIEWPORTS
+from webpilot_core.studio.screencast import Screencast
 from webpilot_core.studio.session import Key, StudioSession, store
 from webpilot_core.templating import Scope, references
 
@@ -44,6 +46,8 @@ async def open_studio(key: Key, start_url: str, *, steps: Optional[List[Dict[str
     except PilotError:
         await store.close(key)
         raise
+    width, height = DEFAULT_VIEWPORTS.get(viewport, DEFAULT_VIEWPORTS["desktop"])
+    session.cast = Screencast(engine._context, engine._page, width, height)
     session.start_url = start_url.strip()
     session.params = {p for p in (declared or []) if p} | set(values)
     session.params |= {name for root, name in references(start_url) if root == "params"}

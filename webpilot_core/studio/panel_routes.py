@@ -10,10 +10,11 @@ from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field, ValidationError
 from starlette.requests import Request
-from starlette.responses import JSONResponse, Response
+from starlette.responses import JSONResponse, Response, StreamingResponse
 
 from webpilot_core.errors import PilotError
 from webpilot_core.studio import actions
+from webpilot_core.studio.screencast import stream
 from webpilot_core.studio.service import StepsOperation, error_body, open_studio, state, steps_op
 from webpilot_core.studio.session import Key, store
 
@@ -101,6 +102,19 @@ def register(skill: Any) -> None:
         data = await actions.frame(session)
         return Response(data, media_type="image/jpeg", headers={"Cache-Control": "no-store",
                                                                 "X-Studio-Version": str(session.version)})
+
+    @skill.panel_api(f"{BASE}/stream", methods=["GET"])
+    async def stream_route(request: Request, ctx: Any) -> Response:
+        try:
+            session = await store.get(key_of(ctx))
+        except PilotError as exc:
+            return _refusal(exc)
+        if session.cast is None:
+            return _refusal(PilotError("STUDIO_NOT_OPEN", "O estúdio não tem tela.", "A sessão não terminou de abrir.",
+                                       "Reabra o estúdio."))
+        key = key_of(ctx)
+        return StreamingResponse(stream(session.cast, session.touch, lambda: store.peek(key) is session), media_type="application/octet-stream",
+                                 headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
     @skill.panel_api(f"{BASE}/act", methods=["POST"])
     async def act_route(request: Request, ctx: Any) -> Response:
