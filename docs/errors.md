@@ -129,7 +129,8 @@ Como corrigir: preencha Provedor de IA com `claude`, `openai` (ChatGPT), `grok`,
 
 ## AI_MODEL_NOT_FOUND
 O provedor não conhece o modelo informado (ou o padrão) para a sua chave.
-Como corrigir: informe em Modelo de IA um modelo que a sua conta pode usar, conforme a lista no painel do provedor.
+Como corrigir: escreva em Provedor de IA `provedor:modelo` com um modelo que a sua conta pode usar
+(ex.: `openai:gpt-5-mini`), conforme a lista no painel do provedor.
 
 ## AI_RATE_LIMITED
 O provedor recusou por limite de pedidos ou de saldo da sua conta.
@@ -158,10 +159,10 @@ Como corrigir: escreva o objetivo com mais detalhes (o que abrir, o que preenche
 ## Erros do Estúdio
 
 ## CAPTCHA_NOT_CONFIGURED
-O passo Resolver Captcha usa um serviço que a habilidade não configurou (ou nenhum serviço foi configurado e o passo
-usa `padrao`).
-Como corrigir: peça a quem hospeda a habilidade para configurar o serviço (variáveis em docs/overview.md, Captcha) ou
-escolha no passo o serviço `ia`, que usa a sua Chave de IA.
+O passo Resolver Captcha usa um serviço que nem a sua chave Captcha nem a habilidade configuraram, ou a sua chave
+Captcha está incompleta.
+Como corrigir: cadastre o seu serviço em Captcha (Minha Chave), por exemplo `2captcha:SUACHAVE`, peça a quem hospeda a
+habilidade para configurá-lo (docs/overview.md, Captcha) ou escolha no passo o serviço `ia`.
 
 ## CAPTCHA_FAILED
 O serviço de captcha não devolveu o texto: recusou a chave, ficou sem saldo, demorou demais ou a imagem não é um
@@ -171,7 +172,8 @@ do serviço.
 
 ## CAPTCHA_SERVICE_UNKNOWN
 O passo traz um serviço de captcha fora da lista.
-Como corrigir: use `padrao`, `webhook`, `2captcha`, `anticaptcha`, `deathbycaptcha` ou `ia`.
+Como corrigir: no passo, use `padrao`, `webhook`, `2captcha`, `anticaptcha`, `deathbycaptcha` ou `ia`; na chave
+Captcha, comece por um desses nomes (`2captcha:SUACHAVE`).
 
 ## PASSWORD_NEEDS_PARAM
 Senha digitada no Estúdio só é gravada como parâmetro de entrada, nunca como texto no passo.

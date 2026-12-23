@@ -132,3 +132,44 @@ def test_step_is_validated_and_runs_in_the_routine(monkeypatch) -> None:
     browser = ScriptedBrowser({"https://portal.exemplo.com": "<img id='cipCaptchaImg'><input id='captcha'>"})
     run(FakeRun(art), browser)
     assert ("element_image", "#cipCaptchaImg") in browser.actions and ("fill", "#captcha", "DZNL5R") in browser.actions
+
+
+def test_persons_key_comes_first_and_is_parsed(monkeypatch) -> None:
+    monkeypatch.setenv("CAPTCHA_WEBHOOK_URL", "http://n8n.interno:5678/webhook/resolver-captcha")
+    own = {"CAPTCHA": "deathbycaptcha:ana:se:nha"}.get
+    assert captcha.resolve("padrao", lambda n: own(n, "")) == (
+        "deathbycaptcha", {"username": "ana", "password": "se:nha"}, True)
+    name, creds, mine = captcha.resolve("webhook", lambda n: own(n, ""))
+    assert (name, mine) == ("webhook", False) and creds["url"].startswith("http://n8n.interno")
+    assert captcha.person_key("Empresa:https://wf.exemplo.com/w|tok") == (
+        "webhook", {"url": "https://wf.exemplo.com/w", "token": "tok"})
+    assert captcha.person_key("ia") == ("ia", {})
+    for bad, code in (("2captcha:", "CAPTCHA_NOT_CONFIGURED"), ("capmonster:x", "CAPTCHA_SERVICE_UNKNOWN")):
+        with pytest.raises(PilotError) as err:
+            captcha.person_key(bad)
+        assert err.value.code == code
+
+
+def test_persons_webhook_never_reaches_internal_addresses() -> None:
+    hit: List[str] = []
+    transport = httpx.MockTransport(lambda r: hit.append(str(r.url)) or httpx.Response(200, json={"texto": "x"}))
+    with pytest.raises(PilotError) as err:
+        asyncio.run(captcha.solve(PNG, "padrao", {"CAPTCHA": "webhook:http://127.0.0.1:5678/w"}.get,
+                                  transport=transport))
+    assert err.value.code != "CAPTCHA_FAILED" and hit == []
+
+
+def test_persons_2captcha_key_is_used(monkeypatch) -> None:
+    monkeypatch.setenv("TWOCAPTCHA_KEY", "da-habilidade")
+    keys: List[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        keys.append(body["clientKey"])
+        if request.url.path == "/createTask":
+            return httpx.Response(200, json={"errorId": 0, "taskId": 1})
+        return httpx.Response(200, json={"errorId": 0, "status": "ready", "solution": {"text": "q1"}})
+
+    out = asyncio.run(captcha.solve(PNG, "2captcha", {"CAPTCHA": "2captcha:minha"}.get,
+                                    transport=httpx.MockTransport(handler), sleep=no_wait))
+    assert out["text"] == "q1" and set(keys) == {"minha"}

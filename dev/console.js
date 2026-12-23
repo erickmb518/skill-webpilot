@@ -1,11 +1,21 @@
 // dev/console.js - Page of the local console: saved routines (select, name, input parameters, webhook, run, edit,
 // activate, delete), the extracted data and the whole answer. The code of a routine never comes to this page.
 const $ = (id) => document.getElementById(id);
-const KEYS = ["AI_PROVIDER", "AI_KEY", "AI_MODEL", "WEB_PROXY", "WEB_PROXY_PASSWORD"];
+const FIELDS = ["AI_PROVIDER", "aiModel", "AI_KEY", "capService", "capOne", "capTwo", "WEB_PROXY", "WEB_PROXY_PASSWORD"];
 let routine = null, timer = null, saveTimer = null, current = null, chatHistory = [], panelReady = false;
 
 const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
-const secrets = () => Object.fromEntries(KEYS.map((k) => [k, $(k).value]));
+function captchaKey() {  // one line, as in Minha Chave of nexStudio: service:credential
+  const s = $("capService").value, one = $("capOne").value.trim(), two = $("capTwo").value;
+  if (!s || s === "ia") return s;
+  if (s === "webhook") return `webhook:${one}${two ? "|" + two : ""}`;
+  return s === "deathbycaptcha" ? `deathbycaptcha:${one}:${two}` : `${s}:${one}`;
+}
+const secrets = () => {
+  const model = $("aiModel").value.trim();
+  return {AI_PROVIDER: $("AI_PROVIDER").value + (model ? ":" + model : ""), AI_KEY: $("AI_KEY").value,
+          CAPTCHA: captchaKey(), WEB_PROXY: $("WEB_PROXY").value, WEB_PROXY_PASSWORD: $("WEB_PROXY_PASSWORD").value};
+};
 async function call(method, url, body) {
   const res = await fetch(url, {method, headers: {"Content-Type": "application/json"}, body: body === undefined ? undefined : JSON.stringify(body)});
   const out = await res.json().catch(() => ({}));
@@ -17,7 +27,7 @@ function showError(err) {
     ${err.why ? "Por quê: " + esc(err.why) + "<br>" : ""}${err.fix ? "Como corrigir: " + esc(err.fix) : ""}</div>` : "";
 }
 const sendPanelKeys = () => call("POST", "api/panel-keys", {secrets: secrets()});
-KEYS.forEach((k) => $(k).addEventListener("change", sendPanelKeys));
+FIELDS.forEach((k) => $(k).addEventListener("change", sendPanelKeys));
 
 // ---- routines ----
 async function loadList(select) {
@@ -180,5 +190,14 @@ $("chatmsg").addEventListener("keydown", (ev) => { if (ev.key === "Enter") chatS
 // The model field shows which model is used when it is left empty (same defaults as webpilot_core/ai/config.py).
 const DEFAULT_MODELS = {claude: "claude-opus-5-5", openai: "gpt-5", grok: "grok-4", mistral: "mistral-large-latest",
   gemini: "gemini-3.8-flash", vertex: "gemini-3.8-flash"};
-const showModel = () => { $("AI_MODEL").placeholder = `padrão: ${DEFAULT_MODELS[$("AI_PROVIDER").value]}`; };
+const showModel = () => { $("aiModel").placeholder = `padrão: ${DEFAULT_MODELS[$("AI_PROVIDER").value]}`; };
 $("AI_PROVIDER").addEventListener("change", showModel); showModel();
+const CAPTCHA_FIELDS = {webhook: ["Endereço", "Token (opcional)"], "2captcha": ["Chave do Serviço"],
+  anticaptcha: ["Chave do Serviço"], deathbycaptcha: ["Usuário", "Senha"]};
+const showCaptcha = () => {
+  const [one, two] = CAPTCHA_FIELDS[$("capService").value] || [];
+  $("capOneBox").hidden = !one; $("capTwoBox").hidden = !two;
+  $("capOneLabel").textContent = one || ""; $("capTwoLabel").textContent = two || "";
+  $("capOne").type = $("capService").value.endsWith("captcha") && !two ? "password" : "text";
+};
+$("capService").addEventListener("change", showCaptcha); showCaptcha();

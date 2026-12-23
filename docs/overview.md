@@ -116,15 +116,19 @@ Cada passo escolhe o serviço no campo `service`:
 
 | Serviço | Como é configurado |
 |---|---|
-| `padrao` | O que a habilidade definiu em `CAPTCHA_SERVICE` ou, sem ele, o primeiro configurado (empresa, 2Captcha, Anti-Captcha, DeathByCaptcha) |
+| `padrao` | O da chave Captcha da pessoa; sem ela, o que a habilidade definiu em `CAPTCHA_SERVICE` ou, sem ele, o primeiro configurado (empresa, 2Captcha, Anti-Captcha, DeathByCaptcha) |
 | `webhook` | Serviço da empresa, como o do n8n: `CAPTCHA_WEBHOOK_URL` e `CAPTCHA_WEBHOOK_TOKEN`. Recebe `POST {"imagem_base64": ...}` com `Authorization: Bearer <token>` e devolve `{"texto": ...}` |
 | `2captcha` | `TWOCAPTCHA_KEY` |
 | `anticaptcha` | `ANTICAPTCHA_KEY` |
 | `deathbycaptcha` | `DBC_USERNAME` e `DBC_PASSWORD` |
 | `ia` | Nada a configurar: usa a IA e a Chave de IA de quem executa |
 
-Os serviços são configurados por quem hospeda a habilidade, em variáveis de ambiente (nunca em arquivo do
-repositório); valem para todas as pessoas. Serviço não configurado ou que falha é erro (`CAPTCHA_NOT_CONFIGURED`,
+Cada pessoa pode cadastrar o próprio serviço na chave **Captcha** (Minha Chave), numa linha:
+`webhook:https://endereco|token` (token opcional), `2captcha:CHAVE`, `anticaptcha:CHAVE`,
+`deathbycaptcha:USUARIO:SENHA` ou `ia`. Com a chave, `padrao` usa o serviço dela, e um passo que nomeia esse serviço
+usa a credencial dela; endereço de webhook cadastrado por pessoa precisa ser público. Sem a chave, valem os serviços
+configurados por quem hospeda a habilidade, em variáveis de ambiente (nunca em arquivo do repositório), para todas as
+pessoas. Serviço não configurado ou que falha é erro (`CAPTCHA_NOT_CONFIGURED`,
 `CAPTCHA_FAILED`): nenhum outro serviço é tentado no lugar. Para tentar de novo quando o site troca a imagem, marque o
 passo de login como opcional e repita o bloco, ou rode a rotina de novo.
 

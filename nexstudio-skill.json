@@ -1,7 +1,7 @@
 {
   "contract_version": "1.4",
   "id": "web-pilot",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "name": {
     "pt-BR": "Web Pilot",
     "en": "Web Pilot"
@@ -34,8 +34,8 @@
         "en": "AI Provider"
       },
       "description": {
-        "pt-BR": "Qual IA usar em Sugerir Passos e na conversa: claude, openai (ChatGPT), grok, mistral, gemini ou vertex. Vazio, é deduzido da chave quando dá (sk-ant-, sk-, xai-).",
-        "en": "Which AI to use: claude, openai, grok, mistral, gemini or vertex."
+        "pt-BR": "Qual IA usar em Sugerir Passos, na conversa e no captcha: claude, openai (ChatGPT), grok, mistral, gemini ou vertex. Para outro modelo, provedor:modelo (claude:claude-sonnet-5-5); só o provedor usa o padrão. Vazio, é deduzido da chave quando dá (sk-ant-, sk-, xai-).",
+        "en": "Which AI to use: claude, openai, grok, mistral, gemini or vertex; provider:model for another model."
       },
       "required": false
     },
@@ -52,14 +52,14 @@
       "required": false
     },
     {
-      "name": "AI_MODEL",
+      "name": "CAPTCHA",
       "label": {
-        "pt-BR": "Modelo de IA",
-        "en": "AI Model"
+        "pt-BR": "Captcha",
+        "en": "Captcha"
       },
       "description": {
-        "pt-BR": "Opcional. Modelo da IA escolhida; vazio usa o padrão (claude-opus-5-5, gpt-5, grok-4, mistral-large-latest ou gemini-3.8-flash).",
-        "en": "Optional. Model of the chosen AI; empty uses the default."
+        "pt-BR": "Opcional. Seu serviço de captcha, numa linha: webhook:https://endereco|token (token opcional), 2captcha:CHAVE, anticaptcha:CHAVE, deathbycaptcha:USUARIO:SENHA ou ia. Vazio usa o serviço configurado na habilidade. Nunca aparece no histórico nem no resultado.",
+        "en": "Optional. Your captcha service, one line: webhook:https://url|token, 2captcha:KEY, anticaptcha:KEY, deathbycaptcha:USER:PASSWORD or ia."
       },
       "required": false
     },

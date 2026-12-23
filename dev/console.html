@@ -94,10 +94,21 @@
             <option value="claude">Claude</option><option value="openai">ChatGPT</option><option value="grok">Grok</option>
             <option value="mistral">Mistral</option><option value="gemini">Gemini</option><option value="vertex">Vertex AI</option>
           </select></div>
-        <div><label for="AI_MODEL">Modelo (opcional)</label><input id="AI_MODEL" autocomplete="off"></div>
+        <div><label for="aiModel">Modelo (opcional)</label><input id="aiModel" autocomplete="off"></div>
       </div>
       <label for="AI_KEY">Chave de IA (para o Chat de Teste)</label>
       <input id="AI_KEY" type="password" autocomplete="off">
+      <div class="row">
+        <div><label for="capService">Serviço de Captcha</label>
+          <select id="capService">
+            <option value="">Da Habilidade</option><option value="webhook">Empresa (Webhook)</option>
+            <option value="2captcha">2Captcha</option><option value="anticaptcha">Anti-Captcha</option>
+            <option value="deathbycaptcha">DeathByCaptcha</option><option value="ia">IA Escolhida</option>
+          </select></div>
+        <div id="capOneBox" hidden><label for="capOne" id="capOneLabel">Endereço</label><input id="capOne" autocomplete="off"></div>
+      </div>
+      <div id="capTwoBox" hidden><label for="capTwo" id="capTwoLabel">Token</label>
+        <input id="capTwo" type="password" autocomplete="new-password"></div>
       <div class="row">
         <div><label for="WEB_PROXY">Proxy da Empresa (opcional)</label>
           <input id="WEB_PROXY" autocomplete="off" placeholder="http://joao.silva@proxy.empresa.com.br:3128"></div>

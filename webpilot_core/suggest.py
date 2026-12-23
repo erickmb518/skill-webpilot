@@ -2,7 +2,7 @@
 """
 webpilot_core/suggest.py - Suggests the steps of a routine from a written goal and the inspected page.
 
-Uses only the AI the person chose (``user_secrets`` ``AI_PROVIDER``, ``AI_KEY``, ``AI_MODEL``: Claude, ChatGPT, Grok,
+Uses only the AI the person chose (``user_secrets`` ``AI_PROVIDER`` and ``AI_KEY``: Claude, ChatGPT, Grok,
 Mistral, Gemini or Vertex AI); without it the tool says how to add it, never falls back to a fake answer. Page text goes to the model as quoted data, and the answer is only accepted as
 steps of the catalog, checked by ``validate_routine`` before it reaches the person.
 """

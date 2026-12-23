@@ -1,5 +1,13 @@
 # Histórico de versões — Web Pilot
 
+## 0.8.0 — 2026-12-23
+
+- **Captcha de cada pessoa:** chave nova `CAPTCHA` em Minha Chave (`webhook:https://...|token`, `2captcha:CHAVE`,
+  `anticaptcha:CHAVE`, `deathbycaptcha:USUARIO:SENHA` ou `ia`); sem ela vale o serviço configurado na habilidade.
+  Webhook de pessoa só em endereço público. No console, Serviço de Captcha com os campos do serviço escolhido.
+- **Modelo junto do provedor:** a chave `AI_MODEL` saiu; outro modelo vai em Provedor de IA como `provedor:modelo`
+  (`claude:claude-sonnet-5-5`). Quem tinha `AI_MODEL` volta ao modelo padrão até preencher o novo formato.
+
 ## 0.7.0 — 2026-12-23
 
 - **Resolver Captcha:** passo novo (`solve_captcha`) que lê o texto da imagem de captcha e guarda numa variável. Cada

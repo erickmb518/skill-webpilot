@@ -2,7 +2,7 @@
 """
 webpilot_core/ai/config.py - Which AI the person chose (provider, key, model) and the errors every provider shares.
 
-The choice is the person's own (``user_secrets`` ``AI_PROVIDER``, ``AI_KEY``, ``AI_MODEL``): the plugin has no AI
+The choice is the person's own (``user_secrets`` ``AI_PROVIDER``, optionally ``provider:model``, and ``AI_KEY``): the plugin has no AI
 key of its own and never switches provider or model by itself. A missing or unknown choice is an error that says
 what to fill in.
 """
@@ -13,7 +13,6 @@ from webpilot_core.errors import PilotError
 
 PROVIDER_SECRET = "AI_PROVIDER"
 KEY_SECRET = "AI_KEY"
-MODEL_SECRET = "AI_MODEL"
 
 
 @dataclass(frozen=True)
@@ -77,14 +76,15 @@ def ai_config(secret: Callable[[str], str]) -> AIConfig:
         raise PilotError("AI_NOT_CONFIGURED", "Falta a sua chave de IA.",
                          "As funções com IA usam a chave da pessoa que usa a habilidade, e ela não foi cadastrada.",
                          f"Cadastre Provedor de IA ({CHOICES}) e Chave de IA no botão Minha Chave da habilidade.")
-    raw = (secret(PROVIDER_SECRET) or "").strip().lower()
+    raw, _, chosen_model = (secret(PROVIDER_SECRET) or "").strip().partition(":")
+    raw = raw.strip().lower()
     name = ALIASES.get(raw, raw) or _guess(key) or ""
     if name not in PROVIDERS:
         what = f"O provedor de IA '{raw[:40]}' não é conhecido." if raw else "Falta o Provedor de IA."
         raise PilotError("AI_PROVIDER_UNKNOWN", what, "Não dá para saber a que serviço a chave pertence.",
-                         f"Preencha Provedor de IA com: {CHOICES}.")
+                         f"Preencha Provedor de IA com: {CHOICES} (para outro modelo: provedor:modelo).")
     provider = PROVIDERS[name]
-    model = (secret(MODEL_SECRET) or "").strip() or provider.default_model
+    model = chosen_model.strip() or provider.default_model
     return AIConfig(provider, key, model)
 
 
@@ -97,7 +97,7 @@ def rejected(cfg: AIConfig) -> PilotError:
 def model_missing(cfg: AIConfig) -> PilotError:
     return PilotError("AI_MODEL_NOT_FOUND", f"O modelo '{cfg.model}' não existe no {cfg.provider.name} para a sua chave.",
                       "O serviço respondeu que não conhece esse modelo.",
-                      "Informe em Modelo de IA um modelo que a sua conta pode usar (veja a lista no painel do provedor).")
+                      "Escreva em Provedor de IA provedor:modelo com um modelo que a sua conta pode usar (veja a lista no painel do provedor).")
 
 
 def rate_limited(cfg: AIConfig) -> PilotError:

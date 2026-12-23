@@ -25,7 +25,7 @@ def test_choice_comes_from_the_person_and_errors_say_what_to_fill() -> None:
     assert cfg.provider.id == "openai" and cfg.model == "gpt-5"
     assert ai_config(keys(AI_KEY="sk-ant-x")).provider.id == "claude"
     assert ai_config(keys(AI_KEY="xai-x")).provider.id == "grok"
-    assert ai_config(keys(AI_PROVIDER="mistral", AI_KEY="k", AI_MODEL="mistral-small")).model == "mistral-small"
+    assert ai_config(keys(AI_PROVIDER="Mistral:mistral-small", AI_KEY="k")).model == "mistral-small"
     with pytest.raises(PilotError) as missing:
         ai_config(keys(AI_PROVIDER="claude"))
     assert missing.value.code == "AI_NOT_CONFIGURED"
@@ -58,7 +58,7 @@ def test_openai_compatible_tool_loop_and_images_after_results() -> None:
 
 
 def test_status_errors_are_actionable() -> None:
-    cfg = ai_config(keys(AI_PROVIDER="openai", AI_KEY="sk-k", AI_MODEL="nao-existe"))
+    cfg = ai_config(keys(AI_PROVIDER="openai:nao-existe", AI_KEY="sk-k"))
     for status, code in ((401, "AI_CREDENTIAL_REJECTED"), (404, "AI_MODEL_NOT_FOUND"), (429, "AI_RATE_LIMITED"),
                          (500, "AI_UNAVAILABLE")):
         mock = httpx.MockTransport(lambda _r, s=status: httpx.Response(s, json={"error": {"message": "x"}}))
