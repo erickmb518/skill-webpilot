@@ -148,7 +148,25 @@ class BrowserEngine:
         await self._settle(timeout_ms)
 
     async def fill(self, selector: str, value: str, timeout_ms: int) -> None:
+        """Fill the field; a field with an input mask (CPF, phone, date) that rejects it gets the value key by key."""
         await self._act(selector, lambda: self._page.fill(selector, value, timeout=timeout_ms))
+        if await self._kept(selector, value):
+            return
+
+        async def type_keys() -> None:
+            field = self._page.locator(selector).first
+            await field.fill("", timeout=timeout_ms)
+            await field.press_sequentially(value, delay=25, timeout=timeout_ms)
+        await self._act(selector, type_keys)
+
+    async def _kept(self, selector: str, value: str) -> bool:
+        """The field shows the value (ignoring the mask's dots and dashes)."""
+        try:
+            shown = await self._page.locator(selector).first.input_value(timeout=2000)
+        except Exception:  # noqa: BLE001 - not an input (contenteditable): nothing to compare
+            return True
+        letters = lambda text: [c for c in text if c.isalnum()]  # noqa: E731
+        return letters(shown) == letters(value)
 
     async def select(self, selector: str, value: str, timeout_ms: int) -> None:
         async def choose() -> None:

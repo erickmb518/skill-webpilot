@@ -2,6 +2,9 @@
 
 ## 0.8.0 — 2026-12-23
 
+- **Estúdio:** Ctrl+V na tela cola o texto copiado no campo da página; campo com máscara (CPF, telefone, data) que
+  recusa o valor de uma vez recebe tecla por tecla, também nas execuções.
+
 - **Gravar Como Captcha:** no cartão do campo do Estúdio (escolhido sozinho quando o campo tem "captcha" no nome), lê a
   imagem ao lado pelo serviço da pessoa ou da habilidade, preenche e grava Resolver Captcha + Preencher. O script do
   painel saiu para `panels/studio.js`.

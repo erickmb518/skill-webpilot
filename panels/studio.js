@@ -288,6 +288,17 @@
     enqueue(() => api("act", {action: "press", key: ev.key, record}).then(() => { if (record) refreshState(); }));
   });
 
+  document.addEventListener("paste", (ev) => {  // Ctrl+V on the screen types the copied text in the page field
+    if (document.activeElement !== $("screen")) return;
+    const text = (ev.clipboardData && ev.clipboardData.getData("text/plain") || "").replace(/\r?\n/g, " ");
+    if (!text) return;
+    ev.preventDefault();
+    dirty = true; clearTimeout(commitTimer);
+    if (info && info.kind !== "select" && !$("fieldCard").hidden) $("fieldValue").value += text;
+    typed += text; if (!typeTimer) typeTimer = setTimeout(flushTyping, 120);
+    commitTimer = setTimeout(commitTyping, 900);
+  });
+
   function openField(f) {
     info = f; $("fieldCard").hidden = false;
     $("fieldLabel").textContent = (f.kind === "select" ? "Lista: " : "Campo: ") + (f.label || f.text || f.selector);

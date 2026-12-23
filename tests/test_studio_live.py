@@ -117,3 +117,25 @@ def test_fill_as_captcha_solves_the_image_next_to_the_field(monkeypatch) -> None
         await store.close(key)
 
     asyncio.run(scenario())
+
+
+def test_masked_field_gets_the_value_key_by_key() -> None:
+    from webpilot_core.studio.service import open_studio
+    from webpilot_core.studio.session import store
+    # like old mask plugins: builds the value from key presses and wipes any value set at once
+    page = """<html><body><input id='cpf'><script>
+      const f = document.getElementById('cpf'); let keys = false;
+      f.addEventListener('keydown', () => { keys = true; });
+      f.addEventListener('input', () => { if (!keys) f.value = ''; keys = false;
+        const d = f.value.replace(/\\D/g, ''); f.value = d.replace(/(\\d{3})(\\d{3})(\\d{3})(\\d{0,2})/, '$1.$2.$3-$4'); });
+    </script></body></html>"""
+
+    async def scenario() -> None:
+        key = ("teste", "mascara")
+        await open_studio(key, data_url(page))
+        session = await store.get(key)
+        await session.engine.fill("#cpf", "87230755034", 5000)
+        assert await session.page.input_value("#cpf") == "872.307.550-34"
+        await store.close(key)
+
+    asyncio.run(scenario())
