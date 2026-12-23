@@ -135,3 +135,14 @@ coder ssh dev1 -R 3128:127.0.0.1:3128
 
 Endereços internos continuam proibidos como proxy. O operador libera um `host:porta` exato só para teste com a
 variável de ambiente `WEBPILOT_DEV_PROXY=127.0.0.1:3128` no processo do plugin. Em produção ela não existe.
+
+### Rodar o console no seu computador
+
+Sem túnel nem proxy, o site vê a sua internet direto e a tela responde na hora. Num Linux com Python 3.10 ou mais
+novo:
+
+```bash
+bash dev/rodar_local.sh
+```
+
+A primeira vez instala tudo em `.venv`, incluindo o navegador; depois é só abrir `http://127.0.0.1:8791`.

@@ -1,5 +1,9 @@
 # Histórico de versões — Web Pilot
 
+## Sem versão — 2026-12-23
+
+- `dev/rodar_local.sh`: instala e sobe o console com o navegador no computador da pessoa (só para testes).
+
 ## 0.4.3 — 2026-12-23
 
 - **Navegação pelo proxy mais rápida:** com proxy, o navegador usa as próprias conexões e o próprio cache, em vez
