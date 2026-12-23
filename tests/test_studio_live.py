@@ -45,6 +45,9 @@ def test_studio_records_login_and_extraction() -> None:
         assert picked["count"] == 3 and picked["preview"][0] == {"nome": "A"}
         await actions.try_extract(session, picked["step"], add=True)
         assert len(await actions.frame(session)) > 1000
+        await session.page.evaluate("document.body.style.height = '3000px'; window.scrollTo(0, 700)")
+        meta, picture = await session.cast.page_map()  # the whole page, without moving where the person is
+        assert meta["h"] >= 3000 and len(picture) > 500 and await session.page.evaluate("scrollY") == 700
         routine = session.routine()
         assert "digitada" not in str(routine) and "{{secrets.SITE_PASSWORD}}" in str(routine)
         assert not [i for i in validate_routine(routine) if i.severity == "error"]

@@ -6,6 +6,7 @@ The panel page (``panels/studio.html``) shows the live page, sends clicks, typin
 and sends the recorded steps to the editor. The person is the one of the panel token; the Coach tools of the same
 person drive the same session.
 """
+import json
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field, ValidationError
@@ -16,7 +17,7 @@ from webpilot_core.errors import PilotError
 from webpilot_core.studio import actions
 from webpilot_core.studio.screencast import next_frame
 from webpilot_core.studio.service import StepsOperation, error_body, open_studio, state, steps_op
-from webpilot_core.studio.session import Key, store
+from webpilot_core.studio.session import Key, not_open, store
 
 BASE = "/panels/studio"
 
@@ -105,7 +106,7 @@ def register(skill: Any) -> None:
 
     @skill.panel_api(f"{BASE}/live", methods=["GET"])
     async def live_route(request: Request, ctx: Any) -> Response:
-        """Newest frame after ``?after=N``: 8-byte big-endian frame number followed by the JPEG."""
+        """Newest frame after ``?after=N``: 8-byte frame number, 4-byte length + JSON {y, h, url, vw, vh}, the JPEG."""
         key = key_of(ctx)
         try:
             session = await store.get(key)
@@ -119,7 +120,26 @@ def register(skill: Any) -> None:
             return _refusal(PilotError("STUDIO_NOT_OPEN", "O estúdio não tem tela.", "A sessão não terminou de abrir.",
                                        "Reabra o estúdio."))
         seq, data = await next_frame(session.cast, after, session.touch, lambda: store.peek(key) is session)
-        return Response(seq.to_bytes(8, "big") + data, media_type="application/octet-stream",
+        return Response(seq.to_bytes(8, "big") + session.cast.header() + data, media_type="application/octet-stream",
+                        headers={"Cache-Control": "no-store"})
+
+    @skill.panel_api(f"{BASE}/map", methods=["GET"])
+    async def map_route(request: Request, ctx: Any) -> Response:
+        """The whole page, small: 4-byte length + JSON {h, url, w} followed by the JPEG."""
+        try:
+            session = await store.get(key_of(ctx))
+            if session.cast is None:
+                raise not_open()
+            async with session.lock:
+                meta, data = await session.cast.page_map()
+        except PilotError as exc:
+            return _refusal(exc)
+        except Exception as exc:  # noqa: BLE001 - page navigating while it was captured
+            return _refusal(PilotError("STUDIO_ACTION_FAILED", "Não consegui capturar a página inteira agora.",
+                                       f"A página mudou durante a captura ({type(exc).__name__}).",
+                                       "O painel tenta de novo sozinho; nada a fazer."))
+        head = json.dumps(meta).encode()
+        return Response(len(head).to_bytes(4, "big") + head + data, media_type="application/octet-stream",
                         headers={"Cache-Control": "no-store"})
 
     @skill.panel_api(f"{BASE}/act", methods=["POST"])

@@ -188,25 +188,56 @@
     if (up !== undefined && +up > 0) run(async () => { await api("steps", {operation: "move", index: +up, to: +up - 1}); await refreshState(); });
   };
 
+  let pageY = 0, pageH = 0, pageUrl = "", map = null, mapBusy = false, mapAt = 0;
   function shift() {
     const now = performance.now();
-    awaiting = awaiting.filter((a) => now - a.t < 700);  // no new frame came (end of the page): stop guessing
+    awaiting = awaiting.filter((a) => now - a.t < 900);  // no new frame came: stop guessing
     return unsent + inflight + awaiting.reduce((sum, a) => sum + a.amount, 0);
+  }
+  function target() {  // where the page will be once the scrolls arrive, never past its top or bottom
+    const max = Math.max(0, (pageH || vh) - vh);
+    return Math.min(max, Math.max(0, pageY + shift()));
   }
   function paint() {
     if (!lastBmp) return;
     const c = $("screen"), ctx = c.getContext("2d");
     if (c.width !== lastBmp.width || c.height !== lastBmp.height) { c.width = lastBmp.width; c.height = lastBmp.height; }
-    const dy = -shift() * lastBmp.height / vh;  // show the scroll at once, before the page's own frame arrives
-    if (dy) { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); }
-    ctx.drawImage(lastBmp, 0, Math.round(dy));
+    const k = c.width / vw, y = target();
+    if (y === pageY) { ctx.drawImage(lastBmp, 0, 0); return; }
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+    if (map && map.url === pageUrl) {  // the part the scroll reveals, from the small picture of the whole page
+      const mk = map.bmp.width / map.w;
+      ctx.drawImage(map.bmp, 0, y * mk, map.bmp.width, vh * mk, 0, 0, c.width, c.height);
+    }
+    ctx.drawImage(lastBmp, 0, Math.round((pageY - y) * k));
   }
-  async function draw(bytes, number) {
+  async function draw(bytes, number, meta) {
     try {
       const bmp = await createImageBitmap(new Blob([bytes], {type: "image/jpeg"}));
       if (lastBmp) lastBmp.close();
-      lastBmp = bmp; awaiting = awaiting.filter((a) => number <= a.seq); paint();
+      lastBmp = bmp; pageY = meta.y || 0; pageH = meta.h || pageH;
+      if (meta.vw) { vw = meta.vw; vh = meta.vh; }
+      if (meta.url && meta.url !== pageUrl) { pageUrl = meta.url; awaiting = []; }
+      awaiting = awaiting.filter((a) => number <= a.seq); paint(); loadMap();
     } catch (e) {}
+  }
+  async function loadMap() {
+    const stale = !map || map.url !== pageUrl || Math.abs(map.h - Math.min(pageH, 12000)) > 150;
+    if (!stale || mapBusy || !pageUrl || performance.now() - mapAt < 2000) return;
+    mapBusy = true; mapAt = performance.now();
+    try {
+      await sleep(400);  // let the page settle after loading
+      const res = await fetch("studio/map", {headers: {"Authorization": "Bearer " + token}});
+      if (res.ok) {
+        const buf = new Uint8Array(await res.arrayBuffer());
+        const n = ((buf[0] << 24) | (buf[1] << 16) | (buf[2] << 8) | buf[3]) >>> 0;
+        const meta = JSON.parse(new TextDecoder().decode(buf.slice(4, 4 + n)));
+        const bmp = await createImageBitmap(new Blob([buf.slice(4 + n)], {type: "image/jpeg"}));
+        if (map) map.bmp.close();
+        map = {bmp, h: meta.h, w: meta.w, url: meta.url};
+      }
+    } catch (e) {}
+    mapBusy = false;
   }
   async function streamLoop() {
     for (;;) {
@@ -218,7 +249,9 @@
         if (!res.ok) throw new Error("sem tela");
         const buf = new Uint8Array(await res.arrayBuffer());
         let number = 0; for (let i = 0; i < 8; i++) number = number * 256 + buf[i];
-        if (number !== seq && buf.length > 8) { seq = number; await draw(buf.slice(8), number); }
+        const n = ((buf[8] << 24) | (buf[9] << 16) | (buf[10] << 8) | buf[11]) >>> 0;
+        const meta = JSON.parse(new TextDecoder().decode(buf.slice(12, 12 + n)));
+        if (number !== seq && buf.length > 12 + n) { seq = number; await draw(buf.slice(12 + n), number, meta); }
       } catch (e) {
         if (e && e.name === "AbortError") { seq = -1; continue; }
         await sleep(700);
@@ -226,6 +259,7 @@
     }
   }
   setInterval(() => { if (awaiting.length) paint(); }, 250);
+  window.studioView = () => ({pageY, pageH, vw, vh, pageUrl, map: map && {h: map.h, url: map.url}, seq});  // for tests
   setInterval(refreshState, 2500);
 
   function point(ev) {
@@ -280,7 +314,10 @@
   }
   $("screen").addEventListener("wheel", (ev) => {
     ev.preventDefault();
+    const before = target();
     unsent += ev.deltaMode === 1 ? ev.deltaY * 40 : ev.deltaY;
+    const room = target() - before, asked = (ev.deltaMode === 1 ? ev.deltaY * 40 : ev.deltaY);
+    if (room !== asked) unsent -= asked - room;  // at the top or bottom: do not ask the page to go further
     paint(); sendWheel();
   }, {passive: false});
   const SPECIAL = ["Enter", "Tab", "Backspace", "Delete", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"];

@@ -1,5 +1,13 @@
 # Histórico de versões — Web Pilot
 
+## 0.3.3 — 2026-12-23
+
+- **Rolagem dentro da página:** cada imagem traz a posição da rolagem e a altura da página, e a resposta imediata para no
+  começo e no fim. Rolar além do fim não mostra mais área branca.
+- **Área nova sem espera:** depois de cada navegação o painel recebe uma imagem pequena da página inteira
+  (`/panels/studio/map`, uns 30 a 50 KB) e desenha com ela a parte que a rolagem revela, até a imagem real chegar.
+  A captura volta a rolagem ao lugar e não aparece na tela.
+
 ## 0.3.2 — 2026-12-23
 
 - **Resposta imediata:** a tela do Estúdio reage no seu navegador antes de a página responder. A imagem desliza na hora
