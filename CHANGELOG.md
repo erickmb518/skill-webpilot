@@ -1,5 +1,11 @@
 # Histórico de versões — Web Pilot
 
+## 0.4.2 — 2026-12-23
+
+- **Proxy no seu computador, para testes:** `dev/proxy_local.py` (só 127.0.0.1, com senha, recusa destinos
+  internos, túnel só para 443 e 80), levado ao espaço de trabalho por `coder ssh -R`.
+- `WEBPILOT_DEV_PROXY`: o operador libera um `host:porta` interno exato como proxy, só no ambiente de teste.
+
 ## 0.4.1 — 2026-12-23
 
 - **Senha do proxy em campo próprio:** Senha do Proxy (`WEB_PROXY_PASSWORD`), digitada como é, sem códigos para

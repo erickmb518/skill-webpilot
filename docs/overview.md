@@ -119,3 +119,17 @@ campo próprio.
   destinos internos do lado dele.
 - É roteamento por uma rede que a empresa controla, não um jeito de passar por proteções de sites: não há rodízio de
   endereços nem disfarce do navegador.
+
+### Testar pela internet do seu computador (só no ambiente de teste)
+
+`dev/proxy_local.py` é um proxy pequeno para rodar no seu computador (só Python, nada a instalar). Ele escuta só em
+`127.0.0.1`, pede senha, recusa destinos internos (a sua rede) e só abre túnel para as portas 443 e 80. O túnel
+reverso do `coder ssh` o leva até o espaço de trabalho:
+
+```bash
+python3 proxy_local.py
+coder ssh dev1 -R 3128:127.0.0.1:3128
+```
+
+Endereços internos continuam proibidos como proxy. O operador libera um `host:porta` exato só para teste com a
+variável de ambiente `WEBPILOT_DEV_PROXY=127.0.0.1:3128` no processo do plugin. Em produção ela não existe.

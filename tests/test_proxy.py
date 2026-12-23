@@ -67,6 +67,15 @@ def test_proxy_must_be_a_public_address() -> None:
     assert asyncio.run(proxy_from({}.get)) is None and asyncio.run(proxy_from(None)) is None
 
 
+def test_operator_can_allow_one_local_proxy_for_tests(monkeypatch: pytest.MonkeyPatch) -> None:
+    keys = {"WEB_PROXY": "http://webpilot@127.0.0.1:3128", "WEB_PROXY_PASSWORD": "x"}.get
+    monkeypatch.setenv("WEBPILOT_DEV_PROXY", "127.0.0.1:3128")
+    assert asyncio.run(proxy_from(keys)).port == 3128
+    other = {"WEB_PROXY": "http://127.0.0.1:3129"}.get  # only the exact host:port allowed
+    with pytest.raises(PilotError):
+        asyncio.run(proxy_from(other))
+
+
 def _http_title(proxy: Proxy) -> str:
     async def scenario() -> str:
         engine = HttpEngine(proxy=proxy)

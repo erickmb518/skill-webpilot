@@ -13,6 +13,7 @@ the company proxy should refuse internal destinations on its side.
 This is routing through a network the company controls, not a way around a site's protection: there is no rotation
 and nothing hides that the browser is automated.
 """
+import os
 from dataclasses import dataclass, replace
 from typing import Any, Callable, Dict, Optional
 from urllib.parse import quote, unquote, urlsplit
@@ -90,7 +91,18 @@ def parse_proxy(value: str) -> Optional[Proxy]:
     return Proxy(parts.scheme, parts.hostname, port, unquote(parts.username or ""), unquote(parts.password or ""))
 
 
+DEV_PROXY_ENV = "WEBPILOT_DEV_PROXY"
+
+
+def _dev_allowed(proxy: Proxy) -> bool:
+    """``host:port`` the operator allowed for local tests (``WEBPILOT_DEV_PROXY``, e.g. the tunnel of dev/proxy_local.py)."""
+    allowed = {item.strip().lower() for item in os.environ.get(DEV_PROXY_ENV, "").split(",") if item.strip()}
+    return f"{proxy.host.lower()}:{proxy.port}" in allowed
+
+
 async def _public(proxy: Proxy) -> None:
+    if _dev_allowed(proxy):
+        return
     try:
         await resolve_public_async(f"http://{proxy.host}:{proxy.port}/")
     except PilotError:
