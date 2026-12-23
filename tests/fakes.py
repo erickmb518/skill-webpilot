@@ -120,3 +120,7 @@ class ScriptedBrowser:
 
     async def screenshot(self) -> bytes:
         return b"\x89PNG fake"
+
+    async def element_image(self, selector: str, timeout_ms: int) -> bytes:
+        self.actions.append(("element_image", selector))
+        return b"\x89PNG captcha"

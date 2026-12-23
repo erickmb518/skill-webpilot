@@ -41,6 +41,9 @@ ACTIONS: Dict[str, ActionSpec] = {
     "extract_table": ActionSpec("Extrair Tabela", ("save_as",), False, "Guarda uma tabela como linhas."),
     "extract_list": ActionSpec("Extrair Lista", ("selector", "fields", "save_as"), False,
                                "Guarda um bloco que se repete como linhas, seguindo a paginação se pedido."),
+    "solve_captcha": ActionSpec("Resolver Captcha", ("selector", "save_as"), True,
+                                "Lê o texto da imagem de captcha (seletor da imagem) pelo serviço escolhido em 'service' "
+                                "e guarda numa variável, para usar em Preencher com {{vars.nome}}."),
     "screenshot": ActionSpec("Capturar Tela", (), True, "Grava uma imagem da página."),
     "download": ActionSpec("Baixar Arquivo", ("selector",), False, "Baixa o arquivo do link ou botão."),
     "assert": ActionSpec("Conferir Página", (), False, "Para a rotina se o elemento ou o texto não estiver na página."),

@@ -105,7 +105,8 @@ def register(skill: Any) -> None:
     @skill.tool(scope="draft")
     async def webpilot_studio_extract(
         step: Annotated[Dict[str, Any], Field(description="Passo de extração (extract_text, extract_attribute, "
-                                                          "extract_table, extract_list) ou assert.")],
+                                                          "extract_table, extract_list), assert ou solve_captcha (selector da imagem, "
+                                                          "service, save_as; depois Preencher com {{vars.<save_as>}}).")],
         add: Annotated[bool, Field(description="Adicionar o passo à rotina do estúdio se der certo.")] = False,
     ) -> Dict[str, Any]:
         """Testa um passo de extração na página atual do Estúdio, mostra as primeiras linhas e, se pedido, adiciona."""

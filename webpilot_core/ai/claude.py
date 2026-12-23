@@ -34,7 +34,11 @@ def to_messages(messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     for item in messages:
         role = item.get("role")
         if role == "user":
-            out.append({"role": "user", "content": item.get("text") or ""})
+            content: Any = item.get("text") or ""
+            if item.get("image"):
+                content = [{"type": "image", "source": {"type": "base64", "media_type": "image/png",
+                                                        "data": item["image"]}}, {"type": "text", "text": content}]
+            out.append({"role": "user", "content": content})
         elif role == "assistant":
             if item.get("provider") == "claude" and item.get("raw"):
                 out.append({"role": "assistant", "content": item["raw"]})

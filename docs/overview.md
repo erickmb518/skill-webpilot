@@ -39,6 +39,7 @@ outros sistemas do nexNation.
 | Extrair Lista (`extract_list`) | ambos | Guarda um bloco que se repete como linhas; segue a Próxima Página até o limite |
 | Capturar Tela (`screenshot`) | Navegador | Grava uma imagem PNG da página |
 | Baixar Arquivo (`download`) | ambos | Baixa o arquivo do link (Leve) ou do clique (Navegador), até 20 MB |
+| Resolver Captcha (`solve_captcha`) | Navegador | Lê o texto da imagem de captcha e guarda numa variável (veja Captcha) |
 | Conferir Página (`assert`) | ambos | Para a rotina se o elemento ou o texto esperado não estiver na página |
 
 Valores aceitam `{{params.nome}}` (entrada, inclusive usuário e senha do site) e `{{vars.nome}}` (o que um passo
@@ -103,6 +104,36 @@ página. **Outra Janela** abre o navegador numa janela separada, e **Tela Cheia*
 
 O Navegador usa o servidor de navegador da plataforma. Se a instalação ainda não tiver esse servidor configurado, as
 rotinas com motor Navegador falham com `BROWSER_NOT_CONFIGURED`; as rotinas com motor Leve funcionam normalmente.
+
+## Captcha
+
+O passo **Resolver Captcha** recebe o seletor da imagem do captcha, lê o texto pelo serviço escolhido e guarda numa
+variável; o passo seguinte preenche o campo com `{{vars.captcha}}`. No Estúdio, no modo **Extrair**, um clique na
+imagem do captcha propõe o passo e mostra o texto lido. Só captcha de texto em imagem: desafios como reCAPTCHA e
+hCaptcha não são resolvidos.
+
+Cada passo escolhe o serviço no campo `service`:
+
+| Serviço | Como é configurado |
+|---|---|
+| `padrao` | O que a habilidade definiu em `CAPTCHA_SERVICE` ou, sem ele, o primeiro configurado (empresa, 2Captcha, Anti-Captcha, DeathByCaptcha) |
+| `webhook` | Serviço da empresa, como o do n8n: `CAPTCHA_WEBHOOK_URL` e `CAPTCHA_WEBHOOK_TOKEN`. Recebe `POST {"imagem_base64": ...}` com `Authorization: Bearer <token>` e devolve `{"texto": ...}` |
+| `2captcha` | `TWOCAPTCHA_KEY` |
+| `anticaptcha` | `ANTICAPTCHA_KEY` |
+| `deathbycaptcha` | `DBC_USERNAME` e `DBC_PASSWORD` |
+| `ia` | Nada a configurar: usa a IA e a Chave de IA de quem executa |
+
+Os serviços são configurados por quem hospeda a habilidade, em variáveis de ambiente (nunca em arquivo do
+repositório); valem para todas as pessoas. Serviço não configurado ou que falha é erro (`CAPTCHA_NOT_CONFIGURED`,
+`CAPTCHA_FAILED`): nenhum outro serviço é tentado no lugar. Para tentar de novo quando o site troca a imagem, marque o
+passo de login como opcional e repita o bloco, ou rode a rotina de novo.
+
+No console local, exporte as variáveis antes de subir:
+
+```bash
+export CAPTCHA_WEBHOOK_URL=https://wf.exemplo.com/webhook/resolver-captcha CAPTCHA_WEBHOOK_TOKEN=...
+bash dev/rodar_local.sh
+```
 
 ## Proxy da empresa
 

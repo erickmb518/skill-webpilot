@@ -1,0 +1,134 @@
+# -*- coding: utf-8 -*-
+"""tests/test_captcha.py - Captcha services (mocked network), the solve_captcha step and its validation."""
+import asyncio
+import base64
+import json
+from typing import Any, Dict, List
+
+import httpx
+import pytest
+
+from webpilot_core import captcha
+from webpilot_core.errors import PilotError
+from webpilot_core.validation import validate_routine
+
+from tests.fakes import FakeRun, ScriptedBrowser
+
+ENV = ("CAPTCHA_SERVICE", "CAPTCHA_WEBHOOK_URL", "CAPTCHA_WEBHOOK_TOKEN", "TWOCAPTCHA_KEY", "ANTICAPTCHA_KEY",
+       "DBC_USERNAME", "DBC_PASSWORD")
+PNG = b"\x89PNG imagem"
+
+
+@pytest.fixture(autouse=True)
+def clean_env(monkeypatch) -> None:
+    for name in ENV:
+        monkeypatch.delenv(name, raising=False)
+
+
+async def no_wait(_s: float) -> None:
+    return None
+
+
+def test_service_choice_is_explicit_and_never_falls_back(monkeypatch) -> None:
+    with pytest.raises(PilotError) as none:
+        captcha.resolve_service("padrao")
+    assert none.value.code == "CAPTCHA_NOT_CONFIGURED" and "ia" in none.value.fix
+    assert captcha.resolve_service("ia") == "ia"
+    monkeypatch.setenv("TWOCAPTCHA_KEY", "k")
+    monkeypatch.setenv("CAPTCHA_WEBHOOK_URL", "https://wf.exemplo.com/webhook/resolver-captcha")
+    assert captcha.resolve_service("padrao") == "webhook"
+    monkeypatch.setenv("CAPTCHA_SERVICE", "2captcha")
+    assert captcha.resolve_service("") == "2captcha"
+    with pytest.raises(PilotError) as missing:
+        captcha.resolve_service("deathbycaptcha")
+    assert missing.value.code == "CAPTCHA_NOT_CONFIGURED"
+    with pytest.raises(PilotError) as unknown:
+        captcha.resolve_service("outro")
+    assert unknown.value.code == "CAPTCHA_SERVICE_UNKNOWN"
+
+
+def test_company_webhook_contract(monkeypatch) -> None:
+    monkeypatch.setenv("CAPTCHA_WEBHOOK_URL", "https://wf.exemplo.com/webhook/resolver-captcha")
+    monkeypatch.setenv("CAPTCHA_WEBHOOK_TOKEN", "tok")
+    seen: Dict[str, Any] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.update(auth=request.headers.get("authorization"), body=json.loads(request.content))
+        return httpx.Response(200, json={"texto": " DZ NL 5R "})
+
+    out = asyncio.run(captcha.solve(PNG, "webhook", transport=httpx.MockTransport(handler)))
+    assert out == {"text": "DZNL5R", "service": "webhook"} and seen["auth"] == "Bearer tok"
+    assert base64.b64decode(seen["body"]["imagem_base64"]) == PNG
+    bad = httpx.MockTransport(lambda _r: httpx.Response(200, json={"status": "erro"}))
+    with pytest.raises(PilotError) as failed:
+        asyncio.run(captcha.solve(PNG, "webhook", transport=bad))
+    assert failed.value.code == "CAPTCHA_FAILED" and "tok" not in failed.value.why
+
+
+@pytest.mark.parametrize("service,env,host", [("2captcha", "TWOCAPTCHA_KEY", "api.2captcha.com"),
+                                              ("anticaptcha", "ANTICAPTCHA_KEY", "api.anti-captcha.com")])
+def test_task_services_poll_until_ready(monkeypatch, service: str, env: str, host: str) -> None:
+    monkeypatch.setenv(env, "chave")
+    calls: List[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.host == host
+        body = json.loads(request.content)
+        calls.append(request.url.path)
+        if request.url.path == "/createTask":
+            assert body["task"]["type"] == "ImageToTextTask" and body["clientKey"] == "chave"
+            return httpx.Response(200, json={"errorId": 0, "taskId": 7})
+        ready = calls.count("/getTaskResult") >= 2
+        return httpx.Response(200, json={"errorId": 0, "status": "ready" if ready else "processing",
+                                         "solution": {"text": "ab12"}})
+
+    out = asyncio.run(captcha.solve(PNG, service, transport=httpx.MockTransport(handler), sleep=no_wait))
+    assert out["text"] == "ab12" and calls == ["/createTask", "/getTaskResult", "/getTaskResult"]
+
+
+def test_deathbycaptcha_polls_the_upload(monkeypatch) -> None:
+    monkeypatch.setenv("DBC_USERNAME", "ana")
+    monkeypatch.setenv("DBC_PASSWORD", "segredo")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            assert b"captchafile=base64" in request.content
+            return httpx.Response(200, json={"captcha": 9, "text": ""})
+        return httpx.Response(200, json={"captcha": 9, "text": "xyz9"})
+
+    out = asyncio.run(captcha.solve(PNG, "deathbycaptcha", transport=httpx.MockTransport(handler), sleep=no_wait))
+    assert out == {"text": "xyz9", "service": "deathbycaptcha"}
+
+
+def test_ia_reads_the_image_with_the_persons_ai() -> None:
+    sent: List[Dict[str, Any]] = []
+
+    def gemini(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "k7Pq"}]}}]})
+
+    keys = {"AI_PROVIDER": "gemini", "AI_KEY": "AIza"}
+    out = asyncio.run(captcha.solve(PNG, "ia", lambda n: keys.get(n, ""), transport=httpx.MockTransport(gemini)))
+    assert out == {"text": "k7Pq", "service": "ia"}
+    assert sent[0]["contents"][0]["parts"][0]["inlineData"]["mimeType"] == "image/png"
+
+
+def test_step_is_validated_and_runs_in_the_routine(monkeypatch) -> None:
+    from tests.test_runner import run
+
+    step = {"action": "solve_captcha", "selector": "#cipCaptchaImg", "save_as": "captcha", "service": "outro"}
+    bad = {"name": "P", "engine": "browser", "start_url": "https://portal.exemplo.com", "steps": [step]}
+    assert "INVALID_FIELD" in [i.code for i in validate_routine(bad)]
+    assert "STEP_NEEDS_BROWSER" in [i.code for i in validate_routine({**bad, "engine": "http"})]
+
+    async def fake_solve(image: bytes, service: str, secret: Any = None, **_kw: Any) -> Dict[str, str]:
+        assert image == b"\x89PNG captcha" and service == "webhook"
+        return {"text": "DZNL5R", "service": service}
+
+    monkeypatch.setattr(captcha, "solve", fake_solve)
+    art = {"name": "P", "engine": "browser", "start_url": "https://portal.exemplo.com", "steps": [
+        {**step, "service": "webhook"},
+        {"action": "fill", "selector": "#captcha", "value": "{{vars.captcha}}"}]}
+    browser = ScriptedBrowser({"https://portal.exemplo.com": "<img id='cipCaptchaImg'><input id='captcha'>"})
+    run(FakeRun(art), browser)
+    assert ("element_image", "#cipCaptchaImg") in browser.actions and ("fill", "#captcha", "DZNL5R") in browser.actions

@@ -109,6 +109,9 @@ class HttpEngine:
     async def click(self, selector: str, timeout_ms: int) -> None:
         raise self._browser_only()
 
+    async def element_image(self, selector: str, timeout_ms: int) -> bytes:
+        raise self._browser_only()
+
     async def fill(self, selector: str, value: str, timeout_ms: int) -> None:
         raise self._browser_only()
 

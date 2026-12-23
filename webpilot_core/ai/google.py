@@ -29,7 +29,8 @@ def to_contents(cfg: AIConfig, messages: List[Dict[str, Any]]) -> List[Dict[str,
     for item in messages:
         role = item.get("role")
         if role == "user":
-            out.append({"role": "user", "parts": [{"text": item.get("text") or ""}]})
+            parts = [{"inlineData": {"mimeType": "image/png", "data": item["image"]}}] if item.get("image") else []
+            out.append({"role": "user", "parts": parts + [{"text": item.get("text") or ""}]})
         elif role == "assistant":
             if item.get("provider") == cfg.provider.id and isinstance(item.get("raw"), list):
                 out.append({"role": "model", "parts": item["raw"]})

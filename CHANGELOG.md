@@ -1,5 +1,13 @@
 # Histórico de versões — Web Pilot
 
+## 0.7.0 — 2026-12-23
+
+- **Resolver Captcha:** passo novo (`solve_captcha`) que lê o texto da imagem de captcha e guarda numa variável. Cada
+  passo escolhe o serviço: o da empresa (webhook no formato do n8n), 2Captcha, Anti-Captcha, DeathByCaptcha ou a IA
+  de quem executa; `padrao` usa o configurado na habilidade. Serviços configurados por variáveis de ambiente de quem
+  hospeda. No Estúdio, um clique na imagem do captcha (modo Extrair) propõe o passo e mostra o texto lido. Erros:
+  `CAPTCHA_NOT_CONFIGURED`, `CAPTCHA_FAILED`, `CAPTCHA_SERVICE_UNKNOWN`.
+
 ## 0.6.0 — 2026-12-23
 
 - **Login pelos parâmetros:** usuário e senha do site saíram de Minha Chave (`SITE_USER`, `SITE_PASSWORD`) e passam a

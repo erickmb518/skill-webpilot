@@ -12,7 +12,7 @@ import asyncio
 import os
 import tempfile
 from pathlib import Path
-from typing import Any, List, Optional
+from typing import Any, Dict, List, Optional
 
 from bs4 import BeautifulSoup
 
@@ -173,6 +173,15 @@ class BrowserEngine:
         self._changed()
         await self._page.mouse.wheel(0, amount or 800)
         await asyncio.sleep(0.3)
+
+    async def element_image(self, selector: str, timeout_ms: int) -> bytes:
+        """PNG of one element (the captcha image), as the page shows it now."""
+        shot: Dict[str, bytes] = {}
+
+        async def take() -> None:
+            shot["png"] = await self._page.locator(selector).first.screenshot(type="png", timeout=timeout_ms)
+        await self._act(selector, take)
+        return shot["png"]
 
     async def screenshot(self) -> bytes:
         return await self._page.screenshot(full_page=True, type="png")

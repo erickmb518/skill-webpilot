@@ -53,6 +53,7 @@ async def open_studio(key: Key, start_url: str, *, steps: Optional[List[Dict[str
     session.cast = Screencast(engine._context, engine._page, width, height)
     session.start_url = start_url.strip()
     session.examples = {k: v for k, v in values.items() if v}
+    session.secret = secret
     session.params = {_name(p) for p in (declared or []) if _name(p)} | set(values)
     session.params |= {name for root, name in references(start_url) if root == "params"}
     report: Dict[str, Any] = {}

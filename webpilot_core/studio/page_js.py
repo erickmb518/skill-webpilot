@@ -95,6 +95,8 @@ INTERACTIVE = "([limit]) => {" + _HELPERS + r"""
 PICK = "([x, y]) => {" + _HELPERS + r"""
   const el = document.elementFromPoint(x, y);
   if (!el) return null;
+  const hint = [el.id, el.className, el.getAttribute('src'), el.getAttribute('alt'), el.getAttribute('name')].join(' ');
+  if (['IMG', 'CANVAS'].includes(el.tagName) && /captcha/i.test(hint)) return {kind: 'captcha', selector: cssPath(el)};
   const table = el.closest('table');
   if (table) return {kind: 'table', selector: cssPath(table), rows: table.rows.length};
   const sig = (e) => e.tagName + '.' + goodClasses(e).sort().join('.');

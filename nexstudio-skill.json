@@ -1,7 +1,7 @@
 {
   "contract_version": "1.4",
   "id": "web-pilot",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "name": {
     "pt-BR": "Web Pilot",
     "en": "Web Pilot"
@@ -200,6 +200,7 @@
                     "extract_attribute",
                     "extract_table",
                     "extract_list",
+                    "solve_captcha",
                     "screenshot",
                     "download",
                     "assert"
@@ -304,6 +305,19 @@
                 "optional": {
                   "type": "boolean",
                   "description": "Se falhar, registra e segue para o próximo passo."
+                },
+                "service": {
+                  "type": "string",
+                  "description": "Resolver Captcha: serviço que lê a imagem (padrao = o configurado na habilidade; ia = a sua Chave de IA).",
+                  "enum": [
+                    "padrao",
+                    "webhook",
+                    "2captcha",
+                    "anticaptcha",
+                    "deathbycaptcha",
+                    "ia"
+                  ],
+                  "default": "padrao"
                 }
               }
             }

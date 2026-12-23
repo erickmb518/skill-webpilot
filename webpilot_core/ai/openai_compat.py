@@ -13,8 +13,8 @@ import httpx
 from webpilot_core.ai.config import AIConfig, by_status, unavailable
 
 
-def _image(cfg: AIConfig, data: str) -> Dict[str, Any]:
-    url = f"data:image/jpeg;base64,{data}"
+def _image(cfg: AIConfig, data: str, mime: str = "image/jpeg") -> Dict[str, Any]:
+    url = f"data:{mime};base64,{data}"
     return {"type": "image_url", "image_url": url if cfg.provider.id == "mistral" else {"url": url}}
 
 
@@ -24,7 +24,9 @@ def to_messages(cfg: AIConfig, system: str, messages: List[Dict[str, Any]]) -> L
     for item in messages:
         role = item.get("role")
         if role == "user":
-            out.append({"role": "user", "content": item.get("text") or ""})
+            text = item.get("text") or ""
+            out.append({"role": "user", "content": [{"type": "text", "text": text}, _image(cfg, item["image"], "image/png")]
+                        if item.get("image") else text})
         elif role == "assistant":
             if item.get("provider") == cfg.provider.id and isinstance(item.get("raw"), dict):
                 out.append({k: v for k, v in item["raw"].items() if v is not None})

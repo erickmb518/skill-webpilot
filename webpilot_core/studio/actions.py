@@ -19,13 +19,14 @@ from webpilot_core.safe_http import resolve_public_async
 from webpilot_core.step_actions import StepEnv, run_step
 from webpilot_core.studio import page_js
 from webpilot_core.studio.session import StudioSession
+from webpilot_core import captcha
 from webpilot_core.templating import Scope
 from webpilot_core.validation import validate_routine
 
 TIMEOUT_MS = 15_000
 FRAME_QUALITY = 55
 PREVIEW_ROWS = 10
-EXTRACT_ACTIONS = ("extract_text", "extract_attribute", "extract_table", "extract_list", "assert")
+EXTRACT_ACTIONS = ("extract_text", "extract_attribute", "extract_table", "extract_list", "assert", "solve_captcha")
 SKIP_ON_REPLAY = ("screenshot", "download")
 ValueFrom = Literal["typed", "param"]
 ActionName = Literal["click_at", "click", "fill", "select", "press", "scroll", "goto", "back", "wait_for", "type",
@@ -286,6 +287,9 @@ def _field_name(chain: str) -> str:
 
 def proposal(picked: Dict[str, Any]) -> Dict[str, Any]:
     """Extraction step for what the person picked on the page."""
+    if picked["kind"] == "captcha":
+        return {"action": "solve_captcha", "title": "Resolver Captcha", "selector": picked["selector"],
+                "service": "padrao", "save_as": "captcha"}
     if picked["kind"] == "table":
         return {"action": "extract_table", "title": "Tabela", "selector": picked["selector"], "save_as": "tabela"}
     if picked["kind"] == "list":
@@ -320,6 +324,13 @@ async def pick(session: StudioSession, x: int, y: int) -> Dict[str, Any]:
     return await try_extract(session, proposal(picked))
 
 
+def _solver(session: StudioSession) -> Any:
+    """Captcha solving with the keys of the person who opened the studio (for the ia service)."""
+    async def solve(image: bytes, service: str) -> Dict[str, str]:
+        return await captcha.solve(image, service, session.secret)
+    return solve
+
+
 @guarded
 async def try_extract(session: StudioSession, step: Dict[str, Any], add: bool = False) -> Dict[str, Any]:
     """Run an extraction step on the current page (no pagination) and show what it gives; ``add`` records it."""
@@ -331,7 +342,7 @@ async def try_extract(session: StudioSession, step: Dict[str, Any], add: bool = 
         raise PilotError("INVALID_STEP", "O passo de extração tem um problema.", problems[0], "Corrija e teste de novo.")
     trial = {k: v for k, v in step.items() if k not in ("next_selector", "max_pages")}
     scope = Scope()
-    env = StepEnv(scope, _no_files, asyncio.sleep, _never_cancelled, TIMEOUT_MS)
+    env = StepEnv(scope, _no_files, asyncio.sleep, _never_cancelled, TIMEOUT_MS, _solver(session))
     async with session.lock:
         detail = await run_step(session.engine, trial, env)
     value = scope.vars.get(str(step.get("save_as") or ""))
@@ -348,7 +359,7 @@ async def try_extract(session: StudioSession, step: Dict[str, Any], add: bool = 
 async def replay(session: StudioSession, steps: List[Dict[str, Any]], params: Dict[str, str]) -> Dict[str, Any]:
     """Run the steps of an existing routine to reach where it stops; stops (without failing) at the first problem."""
     scope = Scope(params=params)
-    env = StepEnv(scope, _no_files, asyncio.sleep, _never_cancelled, TIMEOUT_MS)
+    env = StepEnv(scope, _no_files, asyncio.sleep, _never_cancelled, TIMEOUT_MS, _solver(session))
     done = 0
     for n, step in enumerate(steps, start=1):
         if step.get("action") in SKIP_ON_REPLAY:

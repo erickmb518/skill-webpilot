@@ -60,3 +60,30 @@ def test_studio_records_login_and_extraction() -> None:
         await store.close(key)
 
     asyncio.run(scenario())
+
+
+def test_picking_the_captcha_image_proposes_and_tries_the_step(monkeypatch) -> None:
+    from webpilot_core import captcha
+    from webpilot_core.studio import actions
+    from webpilot_core.studio.service import open_studio
+    from webpilot_core.studio.session import store
+
+    async def fake_solve(image: bytes, service: str, secret=None, **_kw):
+        assert image.startswith(b"\x89PNG") and service == "padrao"
+        return {"text": "DZNL5R", "service": "webhook"}
+
+    monkeypatch.setattr(captcha, "solve", fake_solve)
+    pixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+    page = (f"<html><body><img id='cipCaptchaImg' src='data:image/png;base64,{pixel}' "
+            "style='width:120px;height:40px'><input id='captcha'></body></html>")
+
+    async def scenario() -> None:
+        key = ("teste", "captcha")
+        await open_studio(key, data_url(page))
+        session = await store.get(key)
+        box = await session.page.locator("#cipCaptchaImg").bounding_box()
+        picked = await actions.pick(session, int(box["x"] + 5), int(box["y"] + 5))
+        assert picked["step"]["action"] == "solve_captcha" and picked["preview"] == "DZNL5R"
+        await store.close(key)
+
+    asyncio.run(scenario())

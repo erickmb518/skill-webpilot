@@ -13,7 +13,8 @@ from webpilot_core.actions import ACTIONS
 from webpilot_core.ai import ai_config, converse, parse_json
 from webpilot_core.errors import PilotError
 STEP_KEYS = ("action", "title", "selector", "value", "url", "key", "attribute", "save_as", "fields", "multiple",
-             "next_selector", "max_pages", "state", "ms", "amount", "contains", "filename", "timeout_ms", "optional")
+             "next_selector", "max_pages", "state", "ms", "amount", "contains", "filename", "timeout_ms", "optional",
+             "service")
 MAX_STEPS = 30
 
 

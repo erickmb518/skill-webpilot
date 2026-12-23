@@ -27,14 +27,21 @@ from webpilot_core.templating import Scope
 SaveFile = Callable[[FileOut], Awaitable[None]]
 Sleep = Callable[[float], Awaitable[None]]
 Check = Callable[[], None]
+Solver = Callable[[bytes, str], Awaitable[Dict[str, str]]]
+
+
+async def _no_solver(_image: bytes, _service: str) -> Dict[str, str]:
+    raise PilotError("CAPTCHA_NOT_CONFIGURED", "Resolver Captcha não está disponível aqui.",
+                     "Esta execução não recebeu um serviço de captcha.", "Rode a rotina pelo nexStudio ou pelo Estúdio.")
 
 
 class StepEnv:
     """What a step needs besides the engine: placeholders, file saving, cancellable wait and timing."""
 
     def __init__(self, scope: Scope, save_file: SaveFile, sleep: Sleep, check_cancelled: Check,
-                 timeout_ms: int) -> None:
+                 timeout_ms: int, solver: Optional[Solver] = None) -> None:
         self.scope = scope
+        self.solver = solver or _no_solver
         self.save_file = save_file
         self.sleep = sleep
         self.check_cancelled = check_cancelled
@@ -140,6 +147,10 @@ async def run_step(engine: Engine, step: Dict[str, Any], env: StepEnv) -> Option
     if action == "extract_list":
         env.scope.vars[save_as] = await _extract_list_pages(engine, step, env, selector)
         return _describe(save_as, env.scope.vars[save_as])
+    if action == "solve_captcha":
+        answer = await env.solver(await engine.element_image(selector, timeout), str(step.get("service") or "padrao"))
+        env.scope.vars[save_as] = answer["text"]
+        return f"{save_as}: {len(answer['text'])} caracteres ({answer['service']})"
     if action == "screenshot":
         name = render(str(step.get("filename") or "")) or "captura.png"
         await env.save_file(FileOut(_png_name(name), await engine.screenshot(), "image/png"))

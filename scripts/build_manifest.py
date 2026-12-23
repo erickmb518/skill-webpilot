@@ -9,6 +9,7 @@ schemas, screens or scenarios, then the tests and the validator.
 import base64, json, sys
 sys.path.insert(0, ".")
 from webpilot_core.actions import ACTIONS, STATES, MAX_PAGES, MAX_WAIT_MS
+from webpilot_core.captcha import SERVICES as CAPTCHA_SERVICES  # noqa: E402
 
 def L(pt, en=None):
     return {"pt-BR": pt, "en": en or pt}
@@ -47,6 +48,7 @@ step_schema = {
         "filename": s("Nome do arquivo gravado (captura ou download).", maxLength=150),
         "timeout_ms": {"type": "integer", "minimum": 1000, "maximum": 120000, "description": "Tempo limite deste passo, em ms (vazio = o da rotina)."},
         "optional": {"type": "boolean", "description": "Se falhar, registra e segue para o próximo passo."},
+        "service": s("Resolver Captcha: serviço que lê a imagem (padrao = o configurado na habilidade; ia = a sua Chave de IA).", enum=list(CAPTCHA_SERVICES), default="padrao"),
     },
 }
 param_schema = {"type": "object", "additionalProperties": False, "required": ["name"], "properties": {
@@ -180,7 +182,7 @@ def secret(name, pt, en, dpt, den, url=None):
     return item
 
 manifest = {
-    "contract_version": "1.4", "id": "web-pilot", "version": "0.6.0",
+    "contract_version": "1.4", "id": "web-pilot", "version": "0.7.0",
     "name": L("Web Pilot"),
     "description": L("Rotinas de navegação e coleta de dados em sites: abrir páginas, preencher, clicar e extrair textos, tabelas e listas.",
                      "Web navigation and data collection routines: open pages, fill, click and extract texts, tables and lists."),

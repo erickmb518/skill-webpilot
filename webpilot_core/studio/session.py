@@ -10,7 +10,7 @@ Every request of the page goes through the same address guard as a run (``Browse
 import asyncio
 import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 from webpilot_core.engines.browser_engine import BrowserEngine
 from webpilot_core.errors import PilotError
@@ -33,6 +33,7 @@ class StudioSession:
     steps: List[Dict[str, Any]] = field(default_factory=list)
     params: Set[str] = field(default_factory=set)
     examples: Dict[str, str] = field(default_factory=dict)
+    secret: Callable[[str], str] = field(default=lambda _n: "", repr=False)
     elements: List[Dict[str, Any]] = field(default_factory=list)
     version: int = 0
     notice: str = ""

@@ -67,8 +67,8 @@ Argumentos: `action` (`click`, `fill`, `select`, `press`, `scroll`, `goto`, `bac
 `message`.
 
 ### `webpilot_studio_extract` (rascunho)
-Argumentos: `step` (um passo `extract_text`, `extract_attribute`, `extract_table`, `extract_list` ou `assert`) e `add`
-(padrão `false`). Roda o passo na página atual, sem paginação, e devolve `preview` (até 10 linhas), `count` e
+Argumentos: `step` (um passo `extract_text`, `extract_attribute`, `extract_table`, `extract_list`, `assert` ou `solve_captcha`, este com
+`service`) e `add` (padrão `false`). Roda o passo na página atual, sem paginação, e devolve `preview` (até 10 linhas; no captcha, o texto lido), `count` e
 `message`; com `add`, adiciona o passo ao estúdio.
 
 ### `webpilot_studio_steps` (rascunho)

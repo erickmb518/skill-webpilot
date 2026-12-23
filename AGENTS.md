@@ -27,6 +27,8 @@ impede a ativação. Depois de cada mudança, rode `python -m pytest -q` e `pyth
   oficial com o endereço fixo `api.anthropic.com`; ChatGPT, Grok e Mistral pelo formato chat completions; Gemini e
   Vertex AI por `generateContent`). A chave vai só ao provedor escolhido; sem chave ou provedor, erro que diz o que
   preencher, nunca outra IA no lugar.
+- Captcha: só por `webpilot_core/captcha.py`, com o serviço do passo; credenciais dos serviços só em variáveis de
+  ambiente do host, nunca logadas nem devolvidas; falha é erro, nunca outro serviço no lugar. Só captcha de imagem.
 - Proxy: só pela chave `WEB_PROXY` da pessoa (`webpilot_core/proxy.py`), endereço público, nunca logado com
   credencial; falha do proxy é erro, nunca acesso direto. Nada de rodízio de proxies nem disfarce do navegador.
 - Passos são declarativos: nada de executar código vindo da rotina (Python ou JavaScript livre).

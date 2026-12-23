@@ -13,6 +13,7 @@ from nexstudio_skill import ValidationIssue
 from webpilot_core.actions import ACTIONS, MAX_PAGES, MAX_WAIT_MS, NAME_RE, STATES, parse_field
 from webpilot_core.errors import PilotError
 from webpilot_core.safe_http import normalize_url
+from webpilot_core.captcha import SERVICES as CAPTCHA_SERVICES
 from webpilot_core.templating import malformed, references
 
 # Text fields of a step that accept placeholders, and the only ones where a secret may appear.
@@ -101,6 +102,9 @@ def _check_step(step: Dict[str, Any], i: int, engine: str, params: Set[str], sav
         if not isinstance(pages, int) or not 1 <= pages <= MAX_PAGES:
             issues.append(_issue(f"{base}.max_pages", "INVALID_FIELD", f"páginas deve ficar entre 1 e {MAX_PAGES}",
                                  "Ajuste o número máximo de páginas."))
+    if action == "solve_captcha" and str(step.get("service") or "padrao") not in CAPTCHA_SERVICES:
+        issues.append(_issue(f"{base}.service", "INVALID_FIELD", f"serviço de captcha '{step.get('service')}' desconhecido",
+                             f"Use um destes: {', '.join(CAPTCHA_SERVICES)}."))
     if action == "wait" and not (isinstance(step.get("ms"), int) and 0 < step["ms"] <= MAX_WAIT_MS):
         issues.append(_issue(f"{base}.ms", "INVALID_FIELD", f"o tempo deve ficar entre 1 e {MAX_WAIT_MS} ms",
                              "Informe o tempo de espera em milissegundos (ex.: 2000)."))

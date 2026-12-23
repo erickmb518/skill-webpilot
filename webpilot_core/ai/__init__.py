@@ -4,7 +4,7 @@ webpilot_core/ai - One way to talk to the AI the person chose (Claude, ChatGPT, 
 
 Callers keep a provider-neutral history and get back a ``Turn``; each adapter translates to its own API. History items:
 
-- ``{"role": "user", "text": str}``
+- ``{"role": "user", "text": str, "image": base64 png (optional)}``
 - ``{"role": "assistant", "text": str, "calls": [{"id", "name", "args"}], "provider": str, "raw": Any}``: ``raw`` is
   the provider's own message, sent back as is to the same provider (it carries reasoning the API asks to keep);
 - ``{"role": "tool", "results": [{"id", "name", "result": dict, "image": base64 jpeg or None}]}``.

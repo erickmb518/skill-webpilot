@@ -28,7 +28,9 @@ def _obj(props: Dict[str, Any], required: List[str] = ()) -> Dict[str, Any]:
     return schema
 
 
-STEP = _obj({"action": {"type": S, "enum": ["extract_text", "extract_attribute", "extract_table", "extract_list", "assert"]},
+STEP = _obj({"action": {"type": S, "enum": ["extract_text", "extract_attribute", "extract_table", "extract_list", "assert",
+                                            "solve_captcha"]},
+             "service": {"type": S, "enum": ["padrao", "webhook", "2captcha", "anticaptcha", "deathbycaptcha", "ia"]},
              "title": {"type": S}, "selector": {"type": S}, "attribute": {"type": S}, "save_as": {"type": S},
              "fields": {"type": A, "items": {"type": S}}, "multiple": {"type": B}, "next_selector": {"type": S},
              "max_pages": {"type": I}, "contains": {"type": S}, "value": {"type": S}}, ["action"])
