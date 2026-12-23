@@ -28,7 +28,9 @@ exemplos prontos em `dev/exemplos.json`:
 BROWSER_WS_ENDPOINT=ws://127.0.0.1:3999/ .venv/bin/python dev/console.py   # com o servidor de navegador abaixo
 ```
 
-Abra `http://127.0.0.1:8790`. As chaves digitadas ficam só na memória do console.
+Abra `http://127.0.0.1:8790`. As chaves digitadas ficam só na memória do console. Embaixo ficam o painel **Estúdio**
+(a mesma página que o nexStudio mostra, servida pelo plugin e alimentada pelo console como o nexStudio faria) e um
+**chat de teste** que faz o papel do Coach com as ferramentas `webpilot_studio_*` (precisa da Chave Gemini).
 
 ### Motor Navegador
 
@@ -57,6 +59,9 @@ BROWSER_WS_ENDPOINT=ws://127.0.0.1:3999/ .venv/bin/python -m pytest -q tests/tes
 | `webpilot_core/engines/` | Motores Leve (`http_engine.py`) e Navegador (`browser_engine.py`) |
 | `webpilot_core/safe_http.py`, `http_session.py` | Conferência de endereço público e sessão HTTP (cookies, conexões) |
 | `webpilot_core/engines/browser_guard.py`, `browser_shared.py` | Bloqueio no Navegador e conexão compartilhada |
+| `webpilot_core/studio/` | Estúdio ao vivo: sessão por pessoa, ações gravadas, ferramentas do Coach e rotas do painel |
+| `panels/studio.html` | Página do painel Estúdio (`custom_panel`) |
+| `dev/` | Console local e chat de teste |
 | `scripts/build_manifest.py` | Gera o `nexstudio-skill.json` (rode depois de mudar ações, telas ou cenários) |
 | `webpilot_core/inspector.py`, `suggest.py` | Inspecionar página e Sugerir Passos (IA) |
 | `nexstudio_skill/` | SDK e contrato copiados do Kit Dev (não editar) |

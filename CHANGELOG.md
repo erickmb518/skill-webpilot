@@ -1,5 +1,17 @@
 # Histórico de versões — Web Pilot
 
+## 0.3.0 — 2026-12-23
+
+- **Estúdio ao vivo:** painel próprio na tela da rotina com o navegador em tempo real. Clicar, digitar, escolher e
+  rolar sobre a imagem grava passos com seletor estável; o modo Extrair propõe e testa o passo de extração (tabela,
+  lista com campos e link, ou texto) e marca a próxima página; Enviar ao Editor leva os passos para a rotina.
+- **Coach no estúdio:** ferramentas `webpilot_studio_open`, `_look`, `_act`, `_extract`, `_steps` e `_close` conduzem
+  o mesmo navegador que a pessoa vê, para montar a rotina conversando.
+- Login nunca fica no passo: campo de senha vira `{{secrets.SITE_PASSWORD}}`, e Gravar Como escolhe usuário, senha
+  ou parâmetro.
+- Abrir com os passos atuais reproduz a rotina até onde ela para, para continuar dali.
+- Console local com o painel Estúdio e um chat de teste com IA (`dev/`).
+
 ## 0.2.0 — 2026-12-23
 
 Revisão de segurança, correção e eficiência:

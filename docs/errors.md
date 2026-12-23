@@ -103,6 +103,60 @@ Como corrigir: tente de novo em instantes.
 A IA não devolveu passos aproveitáveis.
 Como corrigir: escreva o objetivo com mais detalhes (o que abrir, o que preencher, o que coletar).
 
+## Erros do Estúdio
+
+## STUDIO_NOT_OPEN
+Nenhum estúdio está aberto para a pessoa (fecha sozinho depois de 10 minutos sem uso).
+Como corrigir: abra o estúdio de novo com o endereço inicial.
+
+## STUDIO_BUSY
+A instalação já tem o máximo de estúdios abertos ao mesmo tempo.
+Como corrigir: tente de novo em alguns minutos; estúdios parados fecham sozinhos.
+
+## STUDIO_NO_PERSON
+O pedido não traz empresa e pessoa.
+Como corrigir: abra o estúdio pela tela do nexStudio, com login.
+
+## STUDIO_ACTION_FAILED
+A página mudou ou fechou durante a ação.
+Como corrigir: espere a página carregar e tente de novo; se persistir, reabra o estúdio.
+
+## STEP_NOT_RECORDED
+A ação foi feita na página, mas o passo não passou na validação e não foi gravado.
+Como corrigir: ajuste o passo à mão no editor ou repita a ação em outro elemento.
+
+## TOO_MANY_STEPS
+O estúdio chegou a 100 passos.
+Como corrigir: envie os passos ao editor e divida a tarefa em rotinas menores.
+
+## NOTHING_THERE
+O clique no painel caiu num ponto sem elemento.
+Como corrigir: clique sobre um botão, link, campo ou dado.
+
+## ELEMENT_UNKNOWN
+O número do elemento não está na última leitura da tela.
+Como corrigir: leia a tela de novo e use um número da lista nova.
+
+## MISSING_TARGET
+A ação precisa de um elemento e nenhum veio.
+Como corrigir: informe o seletor CSS ou o número do elemento.
+
+## NOT_AN_EXTRACTION
+Só passos de extração ou conferência podem ser testados no estúdio.
+Como corrigir: use as ações do estúdio para interagir com a página.
+
+## INVALID_STEP
+O passo de extração testado tem um problema de validação.
+Como corrigir: corrija o campo apontado e teste de novo.
+
+## STEP_INDEX
+O número do passo não existe na lista do estúdio.
+Como corrigir: liste os passos e use um número da lista (a partir de 0).
+
+## INVALID_REQUEST
+O pedido do painel veio incompleto.
+Como corrigir: recarregue o painel e tente de novo.
+
 ## Problemas da validação (editor)
 
 ## MISSING_FIELD

@@ -1,0 +1,144 @@
+# -*- coding: utf-8 -*-
+"""
+tests/test_studio.py - Live studio without a browser: session store, how values are recorded, extraction proposals,
+step editing, the panel token gate and the console test chat (with a simulated AI).
+"""
+import asyncio
+import json
+from typing import Any, Dict, List
+
+import httpx
+import pytest
+
+from webpilot_core.errors import PilotError
+from webpilot_core.studio import session as session_mod
+from webpilot_core.studio.actions import StudioAction, _field_name, _typed_value, proposal
+from webpilot_core.studio.service import steps_op
+from webpilot_core.studio.session import StudioSession, StudioStore
+
+
+class FakeEngine:
+    def __init__(self) -> None:
+        self.closed = False
+        self.blocked = 0
+        self._page = None
+
+    async def close(self) -> None:
+        self.closed = True
+
+
+def test_store_one_session_per_person_with_limit_and_expiry(monkeypatch) -> None:
+    store = StudioStore()
+
+    async def scenario() -> None:
+        first = FakeEngine()
+        await store.open(("cbr", "ana"), first)
+        await store.open(("cbr", "ana"), FakeEngine())
+        assert first.closed and len(store) == 1
+        monkeypatch.setattr(session_mod, "MAX_SESSIONS", 2)
+        await store.open(("cbr", "bia"), FakeEngine())
+        extra = FakeEngine()
+        with pytest.raises(PilotError) as busy:
+            await store.open(("cbr", "caio"), extra)
+        assert busy.value.code == "STUDIO_BUSY" and extra.closed
+        store.peek(("cbr", "bia")).touched -= session_mod.IDLE_SECONDS + 1
+        with pytest.raises(PilotError) as gone:
+            await store.get(("cbr", "bia"))
+        assert gone.value.code == "STUDIO_NOT_OPEN"
+        with pytest.raises(PilotError):
+            store.key("", "ana")
+
+    asyncio.run(scenario())
+
+
+def test_typed_values_never_record_logins() -> None:
+    secret = {"SITE_USER": "ana", "SITE_PASSWORD": "s3nha"}.get
+    assert _typed_value(StudioAction(action="fill", value="s3nha"), secret, password=True) == \
+        ("s3nha", "{{secrets.SITE_PASSWORD}}")
+    assert _typed_value(StudioAction(action="fill", value_from="SITE_USER"), secret, password=False) == \
+        ("ana", "{{secrets.SITE_USER}}")
+    assert _typed_value(StudioAction(action="fill", value="123", value_from="param", param="cpf"), secret, False) == \
+        ("123", "{{params.cpf}}")
+    assert _typed_value(StudioAction(action="fill", value="oi"), secret, False) == ("oi", "oi")
+    with pytest.raises(PilotError) as missing:
+        _typed_value(StudioAction(action="fill", value_from="SITE_PASSWORD"), lambda _n: "", False)
+    assert missing.value.code == "SECRET_MISSING"
+    with pytest.raises(PilotError):
+        _typed_value(StudioAction(action="fill", value="x", value_from="param", param="CPF!"), secret, False)
+
+
+def test_extraction_proposals() -> None:
+    assert proposal({"kind": "table", "selector": "table.dados"})["action"] == "extract_table"
+    listed = proposal({"kind": "list", "block": "ul > li.item", "field": "span.price-tag", "link": "a", "image": False})
+    assert listed["fields"] == ["price_tag = span.price-tag", "link = a @href"] and listed["selector"] == "ul > li.item"
+    own = proposal({"kind": "list", "block": "div.tags > a.tag", "field": "", "link": "", "image": False})
+    assert own["fields"] == ["texto =", "link = @href"]
+    assert proposal({"kind": "text", "selector": "h1"}) == {"action": "extract_text", "title": "Texto",
+                                                            "selector": "h1", "save_as": "texto"}
+    assert _field_name("div img") == "imagem"
+
+
+def test_steps_editing_and_routine_draft() -> None:
+    session = StudioSession(key=("cbr", "ana"), engine=FakeEngine(), start_url="https://site.com/")
+    for n in range(3):
+        session.add_step({"action": "click", "selector": f"#b{n}"})
+    session.params.add("cpf")
+    steps_op(session, "move", index=2, to=0)
+    assert [s["selector"] for s in session.steps] == ["#b2", "#b0", "#b1"]
+    steps_op(session, "remove", index=1)
+    out = steps_op(session, "list")
+    assert out["routine"]["engine"] == "browser" and out["routine"]["params"][0]["name"] == "cpf"
+    assert len(out["routine"]["steps"]) == 2
+    with pytest.raises(PilotError):
+        steps_op(session, "remove", index=9)
+    steps_op(session, "clear")
+    assert session.steps == [] and session.version > 0
+
+
+def test_panel_routes_need_a_panel_token() -> None:
+    from app import skill
+    from nexstudio_skill.auth import PURPOSE_PANEL
+    from nexstudio_skill.testing import local_harness
+
+    with local_harness(skill) as (client, _conformance, plugin_url):
+        asyncio.run(client.fetch_manifest())
+        state = f"{plugin_url}/panels/studio/state"
+        assert httpx.get(state).status_code == 401
+        call_token = client.token()
+        assert httpx.get(state, headers={"Authorization": f"Bearer {call_token}"}).status_code == 401
+        panel = client.token(purpose=PURPOSE_PANEL)
+        answer = httpx.get(state, headers={"Authorization": f"Bearer {panel}"})
+        assert answer.status_code == 200 and answer.json() == {"ok": True, "open": False}
+        assert httpx.get(f"{plugin_url}/panels/studio.html").status_code == 200
+
+
+def test_console_chat_runs_tools_and_drops_images() -> None:
+    from dev.chat import chat_turn
+
+    replies = [
+        {"candidates": [{"content": {"role": "model", "parts": [
+            {"functionCall": {"name": "webpilot_studio_look", "args": {"include_image": True}}}]}}]},
+        {"candidates": [{"content": {"role": "model", "parts": [
+            {"functionCall": {"name": "webpilot_studio_act", "args": {"action": "click", "element": 2}}}]}}]},
+        {"candidates": [{"content": {"role": "model", "parts": [{"text": "Pronto: cliquei em Entrar."}]}}]},
+    ]
+    sent: List[Dict[str, Any]] = []
+
+    def gemini(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json=replies[len(sent) - 1])
+
+    calls: List[str] = []
+
+    async def call_tool(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
+        calls.append(name)
+        answer = {"ok": True, "message": f"{name} ok"}
+        if name == "webpilot_studio_look":
+            answer["image_jpeg_base64"] = "AAAA"
+        return answer
+
+    out = asyncio.run(chat_turn([], "entre no site", "chave-teste", call_tool, transport=httpx.MockTransport(gemini)))
+    assert calls == ["webpilot_studio_look", "webpilot_studio_act"] and out["reply"] == "Pronto: cliquei em Entrar."
+    assert any("inlineData" in p for p in sent[1]["contents"][-1]["parts"])
+    assert "AAAA" not in json.dumps(out["history"]) and len(out["trace"]) == 2
+    assert asyncio.run(chat_turn([], "oi", "", call_tool))["reply"].startswith("Preencha a Chave Gemini")

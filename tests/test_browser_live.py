@@ -18,7 +18,7 @@ from tests.fakes import FakeRun, data_url
 pytestmark = pytest.mark.skipif(not os.environ.get("BROWSER_WS_ENDPOINT"), reason="sem servidor de navegador")
 
 PAGE = """<html><body>
-<img src="http://127.0.0.1:9/espiao.png">
+<img src="http://127.0.0.1:9/espiao.png"><script src="http://127.0.0.1:9/espiao.js"></script>
 <input id="q"><button id="go" onclick="document.getElementById('out').textContent='Busca: '+document.getElementById('q').value;
 var ul=document.getElementById('lista');['A','B'].forEach(function(t){var li=document.createElement('li');li.className='r';li.textContent=t;ul.appendChild(li);});">Buscar</button>
 <p id="out"></p><ul id="lista"></ul>

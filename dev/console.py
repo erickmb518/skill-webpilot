@@ -18,6 +18,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+import httpx
 import uvicorn
 from starlette.applications import Starlette
 from starlette.requests import Request
@@ -28,6 +29,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from app import skill  # noqa: E402
+from dev.chat import chat_turn  # noqa: E402
+from nexstudio_skill.auth import PURPOSE_PANEL  # noqa: E402
 from nexstudio_skill.contract.tools import HEADER_HOST_TOKEN, HEADER_HOST_URL, HEADER_USER_SECRETS  # noqa: E402
 from nexstudio_skill.local_host import LocalHost  # noqa: E402
 from nexstudio_skill.testing import local_harness  # noqa: E402
@@ -55,8 +58,8 @@ class NamedFilesHost(LocalHost):
 class Console:
     """Routes of the page over a running plugin and host API."""
 
-    def __init__(self, client: Any, host: NamedFilesHost, host_url: str) -> None:
-        self.client, self.host, self.host_url = client, host, host_url
+    def __init__(self, client: Any, host: NamedFilesHost, host_url: str, plugin_url: str) -> None:
+        self.client, self.host, self.host_url, self.plugin_url = client, host, host_url, plugin_url
         self.domain = skill.manifest.mcp.domain
         self.artifact_type = skill.manifest.artifact_types[0]
 
@@ -142,12 +145,45 @@ class Console:
         await self._call(f"{self.domain}_cancel", {"execution_id": execution.id}, {})
         return JSONResponse({"ok": True})
 
+    async def panel_token(self, request: Request) -> Response:
+        """Panel token, as nexStudio hands it to the panel frame (5 minutes, ``purpose=skill_panel``)."""
+        if not self.client.skill_id:
+            await self.client.fetch_manifest()
+        return JSONResponse({"token": self.client.token(purpose=PURPOSE_PANEL, ttl=300), "expires_in": 300})
+
+    async def plugin_proxy(self, request: Request) -> Response:
+        """The plugin behind ``/plugin/`` (only this port is forwarded to the person's machine)."""
+        headers = {k: v for k, v in request.headers.items() if k.lower() in ("authorization", "content-type",
+                   "access-control-request-method", "access-control-request-headers", "origin")}
+        async with httpx.AsyncClient(timeout=60) as http:
+            res = await http.request(request.method, f"{self.plugin_url}/{request.path_params['path']}",
+                                     headers=headers, content=await request.body())
+        keep = {k: v for k, v in res.headers.items() if k.lower() in ("content-type", "cache-control",
+                "x-studio-version", "referrer-policy") or k.lower().startswith("access-control-")}
+        return Response(res.content, status_code=res.status_code, headers=keep)
+
+    async def chat(self, request: Request) -> Response:
+        body = await request.json()
+        secrets = body.get("secrets") or {}
+        artifact = body.get("artifact") or {}
+        values = [p for p in body.get("params") or [] if isinstance(p, dict)]
+
+        async def call_tool(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
+            if name == "webpilot_studio_open" and args.get("replay_steps", True) and artifact.get("steps"):
+                args = {**args, "steps": artifact["steps"], "params": values}
+            return await self._call(name, args, self._secrets_header(secrets))
+
+        return JSONResponse(await chat_turn(body.get("history") or [], str(body.get("message") or ""),
+                                            str(secrets.get("GOOGLE_API_KEY") or ""), call_tool))
+
     def app(self) -> Starlette:
         return Starlette(routes=[
             Route("/", self.page), Route("/exemplos.json", self.examples), Route("/api/info", self.info),
             Route("/api/tool", self.tool, methods=["POST"]), Route("/api/run", self.start, methods=["POST"]),
             Route("/api/run/{eid}", self.status), Route("/api/run/{eid}/cancel", self.cancel, methods=["POST"]),
             Route("/api/run/{eid}/files/{fid}", self.file),
+            Route("/api/panel-token", self.panel_token), Route("/api/chat", self.chat, methods=["POST"]),
+            Route("/plugin/{path:path}", self.plugin_proxy, methods=["GET", "POST", "OPTIONS"]),
         ])
 
 
@@ -159,7 +195,7 @@ def main() -> None:
     with local_harness(skill) as (client, conformance, plugin_url):
         host = conformance.host
         assert isinstance(host, NamedFilesHost)
-        console = Console(client, host, conformance.host_url)
+        console = Console(client, host, conformance.host_url, plugin_url)
         print(f"Plugin em {plugin_url} | Console em http://127.0.0.1:{PORT}", flush=True)
         uvicorn.run(console.app(), host="127.0.0.1", port=PORT, log_level="warning")
 

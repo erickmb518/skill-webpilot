@@ -1,0 +1,138 @@
+# -*- coding: utf-8 -*-
+"""
+webpilot_core/studio/page_js.py - Scripts the studio runs inside the page (fixed code, never text from a routine).
+
+They turn what the person points at into something a routine can replay: a CSS selector that matches only that
+element, the list of interactive elements (numbered, for the Coach) and an extraction proposal for a point (table,
+repeated block with a field, or plain text). The selectors avoid generated ids and classes (three or more digits).
+"""
+
+_HELPERS = r"""
+const esc = (s) => CSS.escape(s);
+const quote = (v) => '"' + String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+const unique = (sel) => { try { return document.querySelectorAll(sel).length === 1; } catch (e) { return false; } };
+let NO_HREF = false;
+const stable = (s) => s && !/\d{3,}/.test(s) && s.length <= 60;
+const goodClasses = (el) => [...el.classList].filter((c) => /^[a-zA-Z][\w-]{1,40}$/.test(c) && stable(c)).slice(0, 2);
+function cssPath(el) {
+  if (!el || el.nodeType !== 1) return '';
+  const tag = el.tagName.toLowerCase();
+  if (stable(el.id) && unique('#' + esc(el.id))) return '#' + esc(el.id);
+  for (const attr of ['data-testid', 'data-test', 'name', 'aria-label', 'placeholder', 'title']) {
+    const v = el.getAttribute(attr);
+    if (v && v.length <= 80) { const s = tag + '[' + attr + '=' + quote(v) + ']'; if (unique(s)) return s; }
+  }
+  if (tag === 'a' && !NO_HREF) {
+    const h = el.getAttribute('href');
+    if (h && h.length <= 120 && !h.startsWith('javascript')) { const s = 'a[href=' + quote(h) + ']'; if (unique(s)) return s; }
+  }
+  if (tag === 'input' && el.type) { const s = 'input[type=' + quote(el.type) + ']'; if (unique(s)) return s; }
+  const parts = [];
+  let cur = el;
+  while (cur && cur.nodeType === 1 && cur !== document.documentElement) {
+    if (stable(cur.id) && parts.length) { parts.unshift('#' + esc(cur.id)); const s = parts.join(' > '); if (unique(s)) return s; break; }
+    let part = cur.tagName.toLowerCase();
+    const cls = goodClasses(cur);
+    if (cls.length) part += '.' + cls.map(esc).join('.');
+    const parent = cur.parentElement;
+    if (parent) {
+      const sameTag = [...parent.children].filter((c) => c.tagName === cur.tagName);
+      const sameSel = sameTag.filter((c) => cls.every((k) => c.classList.contains(k)));
+      if (sameSel.length > 1) part += ':nth-of-type(' + (sameTag.indexOf(cur) + 1) + ')';
+    }
+    parts.unshift(part);
+    const s = parts.join(' > ');
+    if (unique(s)) return s;
+    cur = parent;
+  }
+  return parts.join(' > ');
+}
+const textOf = (el) => ((el.innerText || el.value || el.getAttribute('aria-label') || el.getAttribute('title') || '')
+  .replace(/\s+/g, ' ').trim()).slice(0, 80);
+const CLICKABLE = 'a,button,input,select,textarea,label,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=option],[onclick]';
+function kindOf(el) {
+  const tag = el.tagName.toLowerCase();
+  if (tag === 'select') return 'select';
+  if (tag === 'textarea' || el.isContentEditable) return 'field';
+  if (tag === 'input' && !['button', 'submit', 'reset', 'checkbox', 'radio', 'image', 'file'].includes(el.type)) return 'field';
+  return 'click';
+}
+function describe(el) {
+  const kind = kindOf(el);
+  const info = {selector: cssPath(el), kind, tag: el.tagName.toLowerCase(), type: el.type || '', text: textOf(el),
+                password: el.type === 'password'};
+  if (kind === 'select') info.options = [...el.options].slice(0, 100).map((o) => ({value: o.value, label: o.text.trim()}));
+  if (kind === 'field') { info.label = (el.labels && el.labels[0] ? textOf(el.labels[0]) : '') || el.placeholder || el.name || ''; }
+  return info;
+}
+"""
+
+ELEMENT_AT = "([x, y]) => {" + _HELPERS + r"""
+  const hit = document.elementFromPoint(x, y);
+  if (!hit) return null;
+  return describe(hit.closest(CLICKABLE) || hit);
+}"""
+
+FOCUSED = "() => {" + _HELPERS + r"""
+  const el = document.activeElement;
+  return el && el !== document.body ? describe(el) : null;
+}"""
+
+INTERACTIVE = "([limit]) => {" + _HELPERS + r"""
+  const out = [];
+  for (const el of document.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea,[role=button],[role=link],[role=tab]')) {
+    const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2 || getComputedStyle(el).visibility === 'hidden') continue;
+    const info = describe(el);
+    info.in_view = r.bottom > 0 && r.top < innerHeight;
+    delete info.options;
+    out.push(info);
+    if (out.length >= limit) break;
+  }
+  return out;
+}"""
+
+PICK = "([x, y]) => {" + _HELPERS + r"""
+  const el = document.elementFromPoint(x, y);
+  if (!el) return null;
+  const table = el.closest('table');
+  if (table) return {kind: 'table', selector: cssPath(table), rows: table.rows.length};
+  const sig = (e) => e.tagName + '.' + goodClasses(e).sort().join('.');
+  let cur = el, block = null;
+  while (cur && cur.parentElement && cur !== document.body) {
+    const p = cur.parentElement;
+    if ([...p.children].filter((c) => sig(c) === sig(cur)).length >= 3) { block = cur; break; }
+    cur = p;
+  }
+  if (block) {
+    const cls = goodClasses(block);
+    const own = block.tagName.toLowerCase() + (cls.length ? '.' + cls.map(esc).join('.') : '');
+    const parentSel = cssPath(block.parentElement);
+    const blockSel = parentSel ? parentSel + ' > ' + own : own;
+    const chain = [];
+    for (let e = el; e && e !== block; e = e.parentElement) {
+      const c = goodClasses(e);
+      chain.unshift(e.tagName.toLowerCase() + (c.length ? '.' + c.map(esc).join('.') : ''));
+    }
+    const link = el.closest('a') && block.contains(el.closest('a')) ? el.closest('a') : block.querySelector('a[href]');
+    let linkSel = null;
+    if (link) {
+      const lc = [];
+      for (let e = link; e && e !== block; e = e.parentElement) {
+        const c = goodClasses(e);
+        lc.unshift(e.tagName.toLowerCase() + (c.length ? '.' + c.map(esc).join('.') : ''));
+      }
+      linkSel = lc.join(' ');
+    }
+    return {kind: 'list', block: blockSel, field: chain.join(' '), image: el.tagName === 'IMG', link: linkSel,
+            count: document.querySelectorAll(blockSel).length, text: textOf(el)};
+  }
+  return {kind: 'text', selector: cssPath(el), text: textOf(el)};
+}"""
+
+NEXT_AT = "([x, y]) => {" + _HELPERS + r"""
+  NO_HREF = true;
+  const hit = document.elementFromPoint(x, y);
+  const el = hit && (hit.closest('a,button,[role=button],[role=link]') || hit);
+  return el ? {selector: cssPath(el), text: textOf(el)} : null;
+}"""

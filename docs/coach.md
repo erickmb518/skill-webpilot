@@ -18,6 +18,22 @@ Este guia orienta o Coach a montar e operar rotinas de navegação e coleta de d
 6. **Testar:** peça a execução do rascunho com parâmetros de exemplo e leia o registro dos passos (`steps`) e o erro
    (`what`, `why`, `fix`) para ajustar.
 
+## Estúdio ao vivo (montar conversando)
+
+Quando a pessoa quiser montar a rotina olhando a página, ou o site pede login e cliques, use o estúdio:
+
+1. `webpilot_studio_open` com o endereço inicial (e os passos atuais, se a rotina já tiver). Diga que ela pode
+   acompanhar e clicar no painel **Estúdio** da tela da rotina.
+2. `webpilot_studio_look` para ver os elementos numerados; peça `include_image` só quando o texto não bastar.
+3. `webpilot_studio_act` para cada ação (clicar, preencher, escolher, Enter). Login sempre com `value_from`
+   `SITE_USER`/`SITE_PASSWORD`; valores que mudam viram `param`.
+4. `webpilot_studio_extract` para testar a extração e, com o resultado certo, `add: true`. Em listas com várias
+   páginas, ponha `next_selector` (o botão de próxima página, por classe) e `max_pages`.
+5. `webpilot_studio_steps` devolve `routine`: grave-a como rascunho da rotina e valide. Depois, feche com
+   `webpilot_studio_close` se a pessoa não for continuar.
+
+A pessoa pode clicar no painel ao mesmo tempo: leia a tela de novo (`look`) antes de usar números de elemento.
+
 ## Regras importantes
 
 - Login do site: nunca peça usuário ou senha na conversa e nunca escreva login no passo. Use `{{secrets.SITE_USER}}` e

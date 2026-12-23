@@ -1,0 +1,161 @@
+# -*- coding: utf-8 -*-
+"""
+webpilot_core/studio/panel_routes.py - API of the Studio panel (``/panels/studio/*``), behind the panel token.
+
+The panel page (``panels/studio.html``) shows the live page, sends clicks, typing and scrolling, picks data to extract
+and sends the recorded steps to the editor. The person is the one of the panel token; the Coach tools of the same
+person drive the same session.
+"""
+from typing import Any, Dict, List, Optional
+
+from pydantic import BaseModel, Field, ValidationError
+from starlette.requests import Request
+from starlette.responses import JSONResponse, Response
+
+from webpilot_core.errors import PilotError
+from webpilot_core.studio import actions
+from webpilot_core.studio.service import StepsOperation, error_body, open_studio, state, steps_op
+from webpilot_core.studio.session import Key, store
+
+BASE = "/panels/studio"
+
+
+class OpenBody(BaseModel):
+    start_url: str = Field(min_length=1, max_length=2000)
+    steps: Optional[List[Dict[str, Any]]] = None
+    params: List[str] = Field(default_factory=list, max_length=20)
+    replay: bool = False
+    viewport: str = "desktop"
+
+
+class PickBody(BaseModel):
+    x: int = Field(ge=0, le=4000)
+    y: int = Field(ge=0, le=4000)
+
+
+class ExtractBody(BaseModel):
+    step: Dict[str, Any]
+    add: bool = False
+
+
+class StepsBody(BaseModel):
+    operation: StepsOperation = "list"
+    index: Optional[int] = Field(None, ge=0)
+    to: Optional[int] = Field(None, ge=0)
+    steps: Optional[List[Dict[str, Any]]] = None
+
+
+def _refusal(exc: PilotError) -> JSONResponse:
+    return JSONResponse(error_body(exc), status_code=422)
+
+
+def _invalid(exc: ValidationError) -> JSONResponse:
+    first = exc.errors()[0]
+    where = ".".join(str(p) for p in first.get("loc", ()))
+    return _refusal(PilotError("INVALID_REQUEST", "O pedido do painel veio incompleto.", f"{where}: {first.get('msg')}",
+                               "Recarregue o painel e tente de novo."))
+
+
+async def _body(request: Request) -> Dict[str, Any]:
+    try:
+        data = await request.json()
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def register(skill: Any) -> None:
+    """Add the Studio panel routes to the plugin."""
+
+    def key_of(ctx: Any) -> Key:
+        return store.key(ctx.tenant_id, ctx.user)
+
+    @skill.panel_api(f"{BASE}/open", methods=["POST"])
+    async def open_route(request: Request, ctx: Any) -> Response:
+        try:
+            body = OpenBody.model_validate(await _body(request))
+            return JSONResponse(await open_studio(key_of(ctx), body.start_url, steps=body.steps, declared=body.params,
+                                                  secret=ctx.secret, do_replay=body.replay, viewport=body.viewport))
+        except ValidationError as exc:
+            return _invalid(exc)
+        except PilotError as exc:
+            return _refusal(exc)
+
+    @skill.panel_api(f"{BASE}/state", methods=["GET"])
+    async def state_route(request: Request, ctx: Any) -> Response:
+        try:
+            session = store.peek(key_of(ctx))
+            if session is None:
+                return JSONResponse({"ok": True, "open": False})
+            session.touch()
+            return JSONResponse(await state(session))
+        except PilotError as exc:
+            return _refusal(exc)
+
+    @skill.panel_api(f"{BASE}/frame", methods=["GET"])
+    async def frame_route(request: Request, ctx: Any) -> Response:
+        try:
+            session = await store.get(key_of(ctx))
+        except PilotError as exc:
+            return _refusal(exc)
+        data = await actions.frame(session)
+        return Response(data, media_type="image/jpeg", headers={"Cache-Control": "no-store",
+                                                                "X-Studio-Version": str(session.version)})
+
+    @skill.panel_api(f"{BASE}/act", methods=["POST"])
+    async def act_route(request: Request, ctx: Any) -> Response:
+        try:
+            req = actions.StudioAction.model_validate(await _body(request))
+            return JSONResponse(await actions.perform(await store.get(key_of(ctx)), req, ctx.secret))
+        except ValidationError as exc:
+            return _invalid(exc)
+        except PilotError as exc:
+            return _refusal(exc)
+
+    @skill.panel_api(f"{BASE}/pick", methods=["POST"])
+    async def pick_route(request: Request, ctx: Any) -> Response:
+        try:
+            body = PickBody.model_validate(await _body(request))
+            return JSONResponse(await actions.pick(await store.get(key_of(ctx)), body.x, body.y))
+        except ValidationError as exc:
+            return _invalid(exc)
+        except PilotError as exc:
+            return _refusal(exc)
+
+    @skill.panel_api(f"{BASE}/next", methods=["POST"])
+    async def next_route(request: Request, ctx: Any) -> Response:
+        try:
+            body = PickBody.model_validate(await _body(request))
+            return JSONResponse(await actions.next_at(await store.get(key_of(ctx)), body.x, body.y))
+        except ValidationError as exc:
+            return _invalid(exc)
+        except PilotError as exc:
+            return _refusal(exc)
+
+    @skill.panel_api(f"{BASE}/extract", methods=["POST"])
+    async def extract_route(request: Request, ctx: Any) -> Response:
+        try:
+            body = ExtractBody.model_validate(await _body(request))
+            return JSONResponse(await actions.try_extract(await store.get(key_of(ctx)), body.step, add=body.add))
+        except ValidationError as exc:
+            return _invalid(exc)
+        except PilotError as exc:
+            return _refusal(exc)
+
+    @skill.panel_api(f"{BASE}/steps", methods=["POST"])
+    async def steps_route(request: Request, ctx: Any) -> Response:
+        try:
+            body = StepsBody.model_validate(await _body(request))
+            return JSONResponse(steps_op(await store.get(key_of(ctx)), body.operation, body.index, body.steps, body.to))
+        except ValidationError as exc:
+            return _invalid(exc)
+        except PilotError as exc:
+            return _refusal(exc)
+
+    @skill.panel_api(f"{BASE}/close", methods=["POST"])
+    async def close_route(request: Request, ctx: Any) -> Response:
+        try:
+            closed = await store.close(key_of(ctx))
+        except PilotError as exc:
+            return _refusal(exc)
+        return JSONResponse({"ok": True, "closed": closed})

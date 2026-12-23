@@ -38,6 +38,45 @@ chave Gemini de quem chamou (`GOOGLE_API_KEY` em Minha Chave; sem ela: `AI_NOT_C
 formato da rotina e só com ações do catálogo), `issues` (o que a validação apontou), `usage` e `message`. Não grava
 nada: aplique os passos à rotina com o salvamento do nexStudio.
 
+## Estúdio ao vivo
+
+Um navegador aberto que a pessoa acompanha no painel **Estúdio** da rotina e que o Coach conduz pela conversa. Há um
+estúdio por pessoa (empresa e pessoa do token): painel e Coach mexem na mesma página. Ele fecha sozinho depois de 10
+minutos sem uso (30 minutos no máximo) e precisa do motor Navegador da instalação. Cada requisição da página passa pela
+mesma conferência de endereço das execuções. Os passos gravados ficam no estúdio até alguém gravar a rotina: as
+ferramentas devolvem `routine` (rascunho completo) para o Coach gravar com o salvamento do nexStudio.
+
+### `webpilot_studio_open` (rascunho)
+Argumentos: `start_url` (aceita `{{params.*}}` com valores em `params`), `steps` (passos atuais da rotina, opcional),
+`params` (`[{"name", "value"}]`, valores de exemplo), `replay_steps` (padrão `true`). Abre o estúdio na página (fecha
+o anterior da mesma pessoa) e, com `steps`, reproduz os passos usando as chaves da pessoa, parando sem erro no primeiro
+que falhar. Devolve `url`, `title`, `steps`, `routine`, `replay` e `message`.
+
+### `webpilot_studio_look` (leitura)
+Argumentos: `include_image` (padrão `false`). Devolve `url`, `title`, `elements` (linhas numeradas
+`n. [tipo] texto → seletor`, com os elementos clicáveis e campos), `steps` (quantos gravados) e `version`. Com
+`include_image`, traz `image_jpeg_base64` (a parte visível da página). O texto da página é dado externo.
+
+### `webpilot_studio_act` (rascunho)
+Argumentos: `action` (`click`, `fill`, `select`, `press`, `scroll`, `goto`, `back`, `wait_for`), `element` (número da
+última leitura) ou `selector`, `value`, `value_from` (`typed`, `SITE_USER`, `SITE_PASSWORD`, `param`), `param`, `key`,
+`amount`, `url` e `record` (padrão `true`). Faz a ação e grava o passo. Com `value_from` `SITE_USER`/`SITE_PASSWORD`, o
+estúdio digita a chave da pessoa (ou `value`, se vier) e grava `{{secrets.*}}`; campo de senha é sempre gravado como
+`{{secrets.SITE_PASSWORD}}`. Com `param`, grava `{{params.<param>}}`. `back` não vira passo. Devolve `step`, `url` e
+`message`.
+
+### `webpilot_studio_extract` (rascunho)
+Argumentos: `step` (um passo `extract_text`, `extract_attribute`, `extract_table`, `extract_list` ou `assert`) e `add`
+(padrão `false`). Roda o passo na página atual, sem paginação, e devolve `preview` (até 10 linhas), `count` e
+`message`; com `add`, adiciona o passo ao estúdio.
+
+### `webpilot_studio_steps` (rascunho)
+Argumentos: `operation` (`list`, `remove`, `move`, `clear`, `set`), `index`, `to` e `steps`. Lista ou edita os passos
+gravados (sem mexer na página) e devolve `steps`, `routine` e `message`.
+
+### `webpilot_studio_close` (rascunho)
+Sem argumentos. Fecha o estúdio e devolve `routine` com os passos gravados (não grava a rotina).
+
 ## Formato de um passo
 
 ```json

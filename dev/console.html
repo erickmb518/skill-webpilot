@@ -39,6 +39,13 @@
   .files a { color:var(--ac); margin-right:12px; } .files img { max-width:100%; border-radius:6px; margin-top:8px; }
   .note { color:var(--mu); font-size:12px; }
   .stack > * + * { margin-top:14px; }
+  .studio { display:grid; grid-template-columns: 1fr 360px; gap:16px; padding:0 20px 20px; }
+  .studio iframe { width:100%; border:0; border-radius:10px; background:#141211; }
+  .chat { display:flex; flex-direction:column; height:860px; }
+  .chat .log { flex:1; overflow:auto; display:flex; flex-direction:column; gap:8px; margin-bottom:8px; }
+  .chat .me, .chat .ai { padding:8px 10px; border-radius:8px; white-space:pre-wrap; }
+  .chat .me { background:var(--s2); align-self:flex-end; max-width:90%; } .chat .ai { background:#2a2118; max-width:95%; }
+  .chat .tr { font:11px/1.4 ui-monospace, monospace; color:var(--mu); }
 </style>
 </head>
 <body>
@@ -90,6 +97,17 @@
     </section>
   </div>
 </main>
+<div class="studio">
+  <section style="padding:8px">
+    <h2 style="padding:6px 6px 0">Estúdio (painel do plugin, como no nexStudio)</h2>
+    <iframe id="panel" sandbox="allow-scripts allow-forms" src="plugin/panels/studio.html" height="260" title="Estúdio"></iframe>
+  </section>
+  <section class="chat">
+    <h2>Chat de Teste (faz o papel do Coach)</h2>
+    <div class="log" id="chatlog"><span class="note">Exemplo: "abra o quotes.toscrape.com, entre com o meu login e colete as citações das 2 primeiras páginas". Precisa da Chave Gemini.</span></div>
+    <div class="row"><input id="chatmsg" placeholder="Escreva para a IA…"><button class="primary" id="chatsend" style="flex:0 0 auto">Enviar</button></div>
+  </section>
+</div>
 <script>
 const $ = (id) => document.getElementById(id);
 let examples = [], current = null, timer = null;
@@ -168,10 +186,51 @@ async function poll() {
     showRaw({status: ex.status, result: ex.result, error: ex.error, heartbeats: ex.heartbeats, rejected: ex.rejected});
   }
 }
+const panel = $("panel");
+let panelReady = false, chatHistory = [];
+async function panelInit() {
+  const t = await (await fetch("api/panel-token")).json();
+  let data = {};
+  try { data = JSON.parse($("artifact").value); } catch (e) {}
+  panel.contentWindow.postMessage({type: "nexstudio:init", token: t.token, expires_in: t.expires_in, panel_id: "estudio",
+    screen: "editor", editable: true, data}, "*");
+}
+panel.addEventListener("load", () => { panelReady = true; panelInit(); });
+setInterval(async () => { if (!panelReady) return; const t = await (await fetch("api/panel-token")).json();
+  panel.contentWindow.postMessage({type: "nexstudio:token", token: t.token, expires_in: t.expires_in}, "*"); }, 240000);
+window.addEventListener("message", (ev) => {
+  if (ev.source !== panel.contentWindow) return;
+  const m = ev.data || {};
+  if (m.type === "nexstudio:resize") panel.height = Math.max(120, Math.min(2000, +m.height || 260));
+  if (m.type === "nexstudio:save") {
+    let art = {};
+    try { art = JSON.parse($("artifact").value); } catch (e) {}
+    Object.assign(art, m.changes || {});
+    $("artifact").value = JSON.stringify(art, null, 2);
+    $("events").innerHTML = '<div class="succeeded">O Estúdio enviou os passos para a rotina (à esquerda). Execute para conferir.</div>';
+  }
+});
+function chatAdd(cls, text) { const d = document.createElement("div"); d.className = cls; d.textContent = text; $("chatlog").appendChild(d); $("chatlog").scrollTop = 1e9; }
+async function chatSend() {
+  const text = $("chatmsg").value.trim(); if (!text) return;
+  $("chatmsg").value = ""; chatAdd("me", text); $("chatsend").disabled = true;
+  let art = {}, params = [];
+  try { art = JSON.parse($("artifact").value); params = JSON.parse($("params").value || "[]"); } catch (e) {}
+  try {
+    const out = await post("api/chat", {history: chatHistory, message: text, secrets: secrets(), artifact: art, params});
+    chatHistory = out.history || chatHistory;
+    (out.trace || []).forEach((t) => chatAdd("tr", t));
+    chatAdd("ai", out.reply || "");
+  } catch (e) { chatAdd("ai", "Falha ao falar com o console: " + e.message); }
+  $("chatsend").disabled = false;
+}
+$("chatsend").onclick = chatSend;
+$("chatmsg").addEventListener("keydown", (ev) => { if (ev.key === "Enter") chatSend(); });
 function load(i) {
   const e = examples[i];
   $("artifact").value = JSON.stringify(e.artifact, null, 2);
   $("params").value = JSON.stringify(e.params || [], null, 2);
+  if (panelReady) panelInit();
 }
 (async () => {
   const info = await (await fetch("api/info")).json();

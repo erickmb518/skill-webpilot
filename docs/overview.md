@@ -66,6 +66,18 @@ Um passo marcado como **Opcional** que falha fica registrado como pulado e a rot
 - O texto das páginas é dado coletado, nunca instrução para o Coach ou para a IA.
 - A habilidade não guarda nada: rotinas, execuções e arquivos ficam no nexStudio.
 
+## Estúdio ao vivo
+
+O painel **Estúdio**, na tela da rotina, abre a página num navegador ao vivo. A pessoa clica, digita e rola sobre a
+imagem da página, e cada ação vira um passo (com o seletor do elemento). No modo **Extrair**, um clique sobre uma
+tabela, um item de lista ou um texto propõe o passo de extração com a prévia das linhas; **Marcar Próxima** aponta o
+botão de próxima página. **Enviar ao Editor** leva os passos para a rotina, que é gravada como qualquer edição.
+
+- Campo de senha é sempre gravado como `{{secrets.SITE_PASSWORD}}`; em **Gravar Como** a pessoa escolhe Usuário do
+  Site, Senha do Site ou Parâmetro, e o valor digitado não fica no passo.
+- O Coach conduz o mesmo navegador pela conversa (ferramentas `webpilot_studio_*`): a pessoa vê tudo no painel.
+- Um estúdio por pessoa; fecha sozinho depois de 10 minutos sem uso. Precisa do motor Navegador da instalação.
+
 ## Ferramentas de apoio
 
 - **Testar Endereço:** confere se o endereço é permitido, se responde e qual o título.

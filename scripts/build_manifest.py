@@ -123,6 +123,7 @@ editor = {"rows": [
         col(3, "button", label="Inspecionar", props={"tool": "webpilot_inspect_page"})),
     row(col(9, "textarea", "artifact.goal", "Objetivo", {"rows": 2, "placeholder": "Ex.: buscar o CPF e coletar a tabela de contratos"}),
         col(3, "button", label="Sugerir Passos", props={"tool": "webpilot_suggest_steps"})),
+    row(col(12, "custom_panel", props={"panel_id": "estudio", "height": 860})),
     row(col(12, "repeat", "artifact.params", "Parâmetros", {"item": param_item, "add_label": "Novo Parâmetro", "max_items": 20})),
     row(col(12, "repeat", "artifact.steps", "Passos", {"item": step_item, "add_label": "Novo Passo", "max_items": 100})),
     row(col(3, "number", "artifact.options.timeout_ms", "Tempo Limite", {"min": 1000, "max": 120000, "step": 1000}),
@@ -195,7 +196,7 @@ def secret(name, pt, en, dpt, den, url=None):
     return item
 
 manifest = {
-    "contract_version": "1.4", "id": "web-pilot", "version": "0.2.0",
+    "contract_version": "1.4", "id": "web-pilot", "version": "0.3.0",
     "name": L("Web Pilot"),
     "description": L("Rotinas de navegação e coleta de dados em sites: abrir páginas, preencher, clicar e extrair textos, tabelas e listas.",
                      "Web navigation and data collection routines: open pages, fill, click and extract texts, tables and lists."),
@@ -209,6 +210,11 @@ manifest = {
         secret("SITE_PASSWORD", "Senha do Site", "Site Password", "Sua senha no site que a rotina acessa. Nunca aparece no histórico nem no resultado.", "Your password on the site; never shown in history or results."),
         secret("GOOGLE_API_KEY", "Chave Gemini", "Gemini Key", "Sua chave do Google AI Studio, usada só em Sugerir Passos. O consumo fica na sua conta.", "Your Google AI Studio key, used only to suggest steps.", "https://aistudio.google.com/apikey"),
     ],
+    "custom_panels": [{
+        "id": "estudio", "path": "panels/studio.html",
+        "justification": "Estúdio ao vivo: mostra o navegador da rotina em tempo real para a pessoa clicar, digitar e "
+                         "escolher dados na própria página, gravando cada ação como passo. A biblioteca de componentes "
+                         "não tem tela de navegador ao vivo nem clique sobre uma imagem."}],
     "artifact_types": [{
         "type": "routine", "label": L("Rotina", "Routine"),
         "schema": artifact_schema, "input_schema": input_schema, "result_schema": result_schema,

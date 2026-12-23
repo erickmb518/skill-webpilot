@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Estúdio</title>
+<style>
+  :root { --bg:#141211; --s1:#1c1a19; --s2:#272423; --tx:#f5f5f4; --mu:#a8a29e; --ac:#f59e0b; --ok:#4ade80; --er:#f87171; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--tx); font:13px/1.45 system-ui, sans-serif; }
+  .bar { display:flex; gap:6px; align-items:center; padding:8px; background:var(--s1); flex-wrap:wrap; }
+  input, select, textarea { background:var(--s2); color:var(--tx); border:0; border-radius:6px; padding:7px 9px; font:inherit; }
+  textarea { font:12px/1.4 ui-monospace, monospace; width:100%; resize:vertical; }
+  button { background:var(--s2); color:var(--tx); border:0; border-radius:6px; padding:7px 11px; cursor:pointer; font:inherit; }
+  button:hover { filter:brightness(1.2); } button:disabled { opacity:.45; cursor:default; }
+  button.primary { background:var(--ac); color:#1c1917; font-weight:600; }
+  .seg { display:inline-flex; background:var(--s2); border-radius:6px; padding:2px; }
+  .seg button { background:transparent; padding:5px 10px; } .seg button[aria-pressed=true] { background:var(--bg); color:var(--ac); }
+  #addr { flex:1; min-width:200px; }
+  .wrap { display:grid; grid-template-columns: 1fr 300px; gap:8px; padding:8px; }
+  .screen { align-self:start; position:relative; background:#000; border-radius:8px; overflow:hidden; min-height:200px; }
+  .screen img { display:block; width:100%; cursor:crosshair; user-select:none; }
+  .mode-extract .screen img { cursor:cell; } .mode-next .screen img { cursor:alias; }
+  .side { display:flex; flex-direction:column; gap:8px; min-width:0; }
+  .card { background:var(--s1); border-radius:8px; padding:10px; }
+  .card h3 { margin:0 0 6px; font-size:12px; color:var(--mu); font-weight:500; }
+  .steps { max-height:330px; overflow:auto; }
+  .step { display:flex; gap:4px; align-items:flex-start; padding:5px 0; border-bottom:1px solid var(--s2); }
+  .step .t { flex:1; min-width:0; } .step small { display:block; color:var(--mu); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .step button { padding:2px 7px; }
+  .msg { padding:8px 10px; border-radius:6px; margin:0 8px; font-size:12px; }
+  .msg.err { background:#3b1d1d; color:#fecaca; } .msg.ok { background:#1d2b20; color:#bbf7d0; } .msg:empty { display:none; }
+  .row { display:flex; gap:6px; align-items:center; margin-top:6px; } .row > input { flex:1; min-width:0; }
+  label { font-size:12px; color:var(--mu); }
+  table { border-collapse:collapse; width:100%; font-size:11px; } td, th { padding:3px 4px; border-bottom:1px solid var(--s2);
+    text-align:left; max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } th { color:var(--mu); }
+  .start { padding:24px; max-width:640px; } .start h2 { font-size:16px; margin:0 0 4px; } .start p { color:var(--mu); margin:0 0 14px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<div id="start" class="start">
+  <h2>Estúdio</h2>
+  <p>Abra a página num navegador ao vivo, clique e digite nela, e cada ação vira um passo da rotina. O Coach também
+     pode conduzir esta mesma tela pela conversa.</p>
+  <div class="row"><input id="startUrl" placeholder="https://site.com.br/pagina"><button class="primary" id="openBtn">Abrir Estúdio</button></div>
+  <div class="row" id="replayRow" hidden><label><input type="checkbox" id="replay" checked> Reproduzir os passos atuais da rotina</label></div>
+</div>
+<div id="live" hidden>
+  <div class="bar">
+    <button id="backBtn" title="Voltar uma página">Voltar</button>
+    <input id="addr" spellcheck="false"><button id="goBtn">Ir</button>
+    <div class="seg" role="group" aria-label="Modo">
+      <button data-mode="navigate" aria-pressed="true">Navegar</button>
+      <button data-mode="extract" aria-pressed="false">Extrair</button>
+    </div>
+    <label><input type="checkbox" id="record" checked> Gravar</label>
+    <button id="enterBtn" title="Apertar Enter na página">Enter</button>
+    <button id="closeBtn">Fechar</button>
+  </div>
+  <div id="msg" class="msg"></div>
+  <div class="wrap">
+    <div class="screen"><img id="screen" alt="Tela do navegador ao vivo"></div>
+    <div class="side">
+      <div class="card" id="fieldCard" hidden>
+        <h3 id="fieldLabel">Campo</h3>
+        <input id="fieldValue" style="width:100%" autocomplete="off">
+        <div class="row"><label for="fieldFrom">Gravar Como</label>
+          <select id="fieldFrom"><option value="typed">Texto Digitado</option><option value="SITE_USER">Usuário do Site</option>
+            <option value="SITE_PASSWORD">Senha do Site</option><option value="param">Parâmetro</option></select></div>
+        <div class="row" id="paramRow" hidden><input id="paramName" placeholder="nome_do_parametro"></div>
+        <div class="row" id="optionRow" hidden><select id="optionValue" style="flex:1"></select></div>
+        <div class="row"><button class="primary" id="fillBtn">Preencher</button><button id="fillEnterBtn">Preencher e Enter</button></div>
+      </div>
+      <div class="card" id="extractCard" hidden>
+        <h3>Extrair Dados</h3>
+        <textarea id="extractStep" rows="7" spellcheck="false"></textarea>
+        <div class="row"><button id="nextBtn" title="Depois clique no botão de próxima página">Marcar Próxima</button>
+          <button id="testBtn">Testar</button><button class="primary" id="addBtn">Adicionar</button></div>
+        <div id="preview" style="margin-top:6px; max-height:180px; overflow:auto"></div>
+      </div>
+      <div class="card">
+        <h3 id="stepsTitle">Passos Gravados</h3>
+        <div class="steps" id="steps"></div>
+        <div class="row"><button class="primary" id="saveBtn">Enviar ao Editor</button><button id="clearBtn">Limpar</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  let token = "", data = {}, editable = false, mode = "navigate", info = null, version = -1, busy = false, frameBusy = false;
+  let lastNotice = "", lastUrl = null, wheel = 0, wheelTimer = null, markingNext = false, steps = [], params = [];
+
+  window.addEventListener("message", (ev) => {
+    const m = ev.data || {};
+    if (m.type === "nexstudio:init") {
+      token = m.token; data = m.data || {}; editable = !!m.editable;
+      const item = data.artifact || data;
+      $("startUrl").value = (item.start_url || "").includes("{{") ? "" : (item.start_url || "");
+      $("replayRow").hidden = !(item.steps || []).length;
+      $("saveBtn").hidden = !editable;
+      resize(); refreshState();
+    } else if (m.type === "nexstudio:token") { token = m.token; }
+  });
+  const resize = () => parent.postMessage({type: "nexstudio:resize", height: $("live").hidden ? 260 : 860}, "*");
+  const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+  function say(text, ok = true) { $("msg").className = "msg " + (ok ? "ok" : "err"); $("msg").textContent = text || ""; }
+  function fail(body) { say([body.what || body.message, body.why && "Por quê: " + body.why, body.fix && "Como corrigir: " + body.fix].filter(Boolean).join(" "), false); }
+
+  async function api(path, body) {
+    const res = await fetch("studio/" + path, {method: body === undefined ? "GET" : "POST",
+      headers: {"Authorization": "Bearer " + token, "Content-Type": "application/json"},
+      body: body === undefined ? undefined : JSON.stringify(body)});
+    if (path === "frame") return res;
+    const out = await res.json().catch(() => ({ok: false, message: "resposta inválida do estúdio"}));
+    if (!res.ok || out.ok === false) { fail(out); throw out; }
+    return out;
+  }
+  async function run(fn) { if (busy) return; busy = true; try { await fn(); } catch (e) { /* shown by fail */ } finally { busy = false; } }
+
+  function show(open) { $("start").hidden = open; $("live").hidden = !open; resize(); }
+  function apply(st) {
+    if (!st.open) { show(false); return; }
+    show(true);
+    if (document.activeElement !== $("addr")) $("addr").value = st.url;
+    if (st.version !== version) {
+      version = st.version; steps = st.steps || []; params = st.params || [];
+      renderSteps();
+      if (st.notice && st.notice !== lastNotice) { lastNotice = st.notice; say(st.notice); }
+    }
+  }
+  async function refreshState() { if (!token) return; try { apply(await api("state")); } catch (e) {} }
+  function renderSteps() {
+    $("stepsTitle").textContent = `Passos Gravados (${steps.length})`;
+    $("steps").innerHTML = steps.map((s, i) => `<div class="step"><div class="t">${i + 1}. ${esc(s.title || s.action)}
+      <small>${esc(s.selector || s.url || s.key || (s.fields || []).join(", ") || s.value || "")}</small></div>
+      <button data-up="${i}" title="Subir">↑</button><button data-del="${i}" title="Remover">×</button></div>`).join("")
+      || '<small style="color:var(--mu)">Clique na tela para gravar passos.</small>';
+  }
+  $("steps").onclick = (ev) => {
+    const up = ev.target.dataset.up, del = ev.target.dataset.del;
+    if (del !== undefined) run(async () => { await api("steps", {operation: "remove", index: +del}); await refreshState(); });
+    if (up !== undefined && +up > 0) run(async () => { await api("steps", {operation: "move", index: +up, to: +up - 1}); await refreshState(); });
+  };
+
+  async function pollFrame() {
+    if (!$("live").hidden && token && !frameBusy && !document.hidden) {
+      frameBusy = true;
+      try {
+        const res = await api("frame");
+        if (res.ok) {
+          const url = URL.createObjectURL(await res.blob());
+          $("screen").onload = () => { if (lastUrl) URL.revokeObjectURL(lastUrl); lastUrl = url; };
+          $("screen").src = url;
+          if (+res.headers.get("X-Studio-Version") !== version) refreshState();
+        } else if (res.status === 422) { show(false); }
+      } catch (e) {} finally { frameBusy = false; }
+    }
+    setTimeout(pollFrame, 600);
+  }
+  setInterval(refreshState, 2500);
+
+  function point(ev) {
+    const img = $("screen");
+    return {x: Math.round(ev.offsetX * img.naturalWidth / img.clientWidth), y: Math.round(ev.offsetY * img.naturalHeight / img.clientHeight)};
+  }
+  $("screen").addEventListener("click", (ev) => run(async () => {
+    const p = point(ev);
+    if (markingNext) {
+      markingNext = false; document.body.classList.remove("mode-next");
+      const found = await api("next", p);
+      const step = readStep(); step.next_selector = found.selector; step.max_pages = step.max_pages || 5;
+      $("extractStep").value = JSON.stringify(step, null, 2); say(found.message + " Teste e adicione."); return;
+    }
+    if (mode === "extract") {
+      const out = await api("pick", p);
+      $("extractCard").hidden = false; $("extractStep").value = JSON.stringify(out.step, null, 2);
+      renderPreview(out); say(out.message); return;
+    }
+    const out = await api("act", {action: "click_at", ...p, record: $("record").checked});
+    say(out.message);
+    if (out.info && out.info.kind !== "click") openField(out.info); else $("fieldCard").hidden = true;
+    await refreshState();
+  }));
+  $("screen").addEventListener("wheel", (ev) => {
+    ev.preventDefault(); wheel += ev.deltaY; clearTimeout(wheelTimer);
+    wheelTimer = setTimeout(() => { const amount = Math.round(wheel); wheel = 0;
+      run(async () => { await api("act", {action: "scroll", amount, record: $("record").checked}); await refreshState(); }); }, 350);
+  }, {passive: false});
+
+  function openField(f) {
+    info = f; $("fieldCard").hidden = false;
+    $("fieldLabel").textContent = (f.kind === "select" ? "Lista: " : "Campo: ") + (f.label || f.text || f.selector);
+    $("fieldValue").hidden = f.kind === "select"; $("optionRow").hidden = f.kind !== "select";
+    $("fieldValue").type = f.password ? "password" : "text"; $("fieldValue").value = "";
+    $("fieldFrom").value = f.password ? "SITE_PASSWORD" : "typed"; $("paramRow").hidden = true;
+    if (f.kind === "select") $("optionValue").innerHTML = (f.options || []).map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join("");
+    if (f.kind !== "select") $("fieldValue").focus();
+  }
+  $("fieldFrom").onchange = () => { $("paramRow").hidden = $("fieldFrom").value !== "param"; };
+  async function fill(enter) {
+    if (!info) return;
+    const select = info.kind === "select";
+    const out = await api("act", {action: select ? "select" : "fill", selector: info.selector, record: $("record").checked,
+      value: select ? $("optionValue").value : $("fieldValue").value, value_from: $("fieldFrom").value, param: $("paramName").value.trim()});
+    $("fieldValue").value = "";
+    if (enter) await api("act", {action: "press", key: "Enter", selector: info.selector, record: $("record").checked});
+    say(out.message); $("fieldCard").hidden = true; info = null; await refreshState();
+  }
+  $("fillBtn").onclick = () => run(() => fill(false));
+  $("fillEnterBtn").onclick = () => run(() => fill(true));
+  $("fieldValue").addEventListener("keydown", (ev) => { if (ev.key === "Enter") run(() => fill(true)); });
+
+  function readStep() { try { return JSON.parse($("extractStep").value); } catch (e) { say("O passo de extração não é um JSON válido.", false); throw e; } }
+  function renderPreview(out) {
+    const rows = Array.isArray(out.preview) ? out.preview : [{valor: out.preview}];
+    const cols = [...new Set(rows.flatMap((r) => typeof r === "object" && r ? Object.keys(r) : ["valor"]))];
+    $("preview").innerHTML = `<small style="color:var(--mu)">${out.count} resultado(s) nesta página</small><table><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr>` +
+      rows.map((r) => `<tr>${cols.map((c) => `<td title="${esc(r && r[c])}">${esc(r && typeof r === "object" ? r[c] : r)}</td>`).join("")}</tr>`).join("") + "</table>";
+  }
+  $("testBtn").onclick = () => run(async () => { const out = await api("extract", {step: readStep()}); renderPreview(out); say(out.message); });
+  $("addBtn").onclick = () => run(async () => { const out = await api("extract", {step: readStep(), add: true}); renderPreview(out); say(out.message); await refreshState(); });
+  $("nextBtn").onclick = () => { markingNext = true; document.body.classList.add("mode-next"); say("Clique no botão de próxima página da lista."); };
+
+  document.querySelectorAll(".seg button").forEach((b) => b.onclick = () => {
+    mode = b.dataset.mode; document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    document.body.classList.toggle("mode-extract", mode === "extract"); $("extractCard").hidden = mode !== "extract";
+    say(mode === "extract" ? "Clique no dado que quer extrair: uma tabela, um item de lista ou um texto." : "");
+  });
+  $("openBtn").onclick = () => run(async () => {
+    const item = data.artifact || data;
+    say("Abrindo o navegador…");
+    const out = await api("open", {start_url: $("startUrl").value.trim(), steps: $("replay").checked ? item.steps : null,
+      params: (item.params || []).map((p) => p.name), replay: $("replay").checked && !$("replayRow").hidden});
+    version = -1; apply(out); say(out.replay ? out.replay.message : "Estúdio aberto.");
+  });
+  $("goBtn").onclick = () => run(async () => { const out = await api("act", {action: "goto", url: $("addr").value.trim(), record: $("record").checked}); say(out.message); await refreshState(); });
+  $("addr").addEventListener("keydown", (ev) => { if (ev.key === "Enter") $("goBtn").click(); });
+  $("backBtn").onclick = () => run(async () => { say((await api("act", {action: "back", record: false})).message); });
+  $("enterBtn").onclick = () => run(async () => { say((await api("act", {action: "press", key: "Enter", record: $("record").checked})).message); await refreshState(); });
+  $("clearBtn").onclick = () => run(async () => { await api("steps", {operation: "clear"}); await refreshState(); });
+  $("closeBtn").onclick = () => run(async () => { await api("close", {}); show(false); say(""); });
+  $("saveBtn").onclick = () => run(async () => {
+    const st = await api("steps", {operation: "list"});
+    const item = data.artifact || data;
+    const known = new Set((item.params || []).map((p) => p.name));
+    const merged = [...(item.params || []), ...st.routine.params.filter((p) => !known.has(p.name))];
+    const changes = {steps: st.steps, engine: "browser", params: merged};
+    if (st.routine.start_url && !(item.start_url || "").includes("{{")) changes.start_url = st.routine.start_url;
+    parent.postMessage({type: "nexstudio:save", changes}, "*");
+    say(`${st.steps.length} passo(s) enviados ao editor.`);
+  });
+  pollFrame();
+})();
+</script>
+</body>
+</html>

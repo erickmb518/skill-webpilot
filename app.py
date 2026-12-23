@@ -23,6 +23,7 @@ from webpilot_core.extract import parse, text_of
 from webpilot_core.inspector import inspect_html, summary_message
 from webpilot_core.runner import execute_routine
 from webpilot_core.http_session import safe_get
+from webpilot_core.studio import coach_tools, panel_routes
 from webpilot_core.suggest import USER_SECRET, suggest_steps
 from webpilot_core.validation import validate_routine
 
@@ -124,6 +125,10 @@ async def webpilot_suggest_steps(
     if issues:
         message += f" Atenção: {len(issues)} ponto(s) a revisar."
     return {"ok": True, "steps": answer["steps"], "issues": issues, "usage": answer["usage"], "message": message[:1900]}
+
+
+coach_tools.register(skill)
+panel_routes.register(skill)
 
 
 if __name__ == "__main__":  # pragma: no cover - local run

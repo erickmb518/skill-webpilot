@@ -1,7 +1,7 @@
 {
   "contract_version": "1.4",
   "id": "web-pilot",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "name": {
     "pt-BR": "Web Pilot",
     "en": "Web Pilot"
@@ -63,6 +63,13 @@
       },
       "required": false,
       "help_url": "https://aistudio.google.com/apikey"
+    }
+  ],
+  "custom_panels": [
+    {
+      "id": "estudio",
+      "path": "panels/studio.html",
+      "justification": "Estúdio ao vivo: mostra o navegador da rotina em tempo real para a pessoa clicar, digitar e escolher dados na própria página, gravando cada ação como passo. A biblioteca de componentes não tem tela de navegador ao vivo nem clique sobre uma imagem."
     }
   ],
   "artifact_types": [
@@ -563,6 +570,18 @@
                   },
                   "props": {
                     "tool": "webpilot_suggest_steps"
+                  }
+                }
+              ]
+            },
+            {
+              "columns": [
+                {
+                  "width": 12,
+                  "component": "custom_panel",
+                  "props": {
+                    "panel_id": "estudio",
+                    "height": 860
                   }
                 }
               ]

@@ -4,3 +4,7 @@ __pycache__/
 .pytest_cache/
 .env
 .DS_Store
+
+# despejo de memória de processo que travou
+core
+core.*
