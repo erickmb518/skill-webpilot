@@ -89,17 +89,21 @@
     <section>
       <h2>Minhas Chaves (só nesta tela, em memória)</h2>
       <div class="row">
-        <div><label for="SITE_USER">Usuário do Site</label><input id="SITE_USER" autocomplete="off"></div>
-        <div><label for="SITE_PASSWORD">Senha do Site</label><input id="SITE_PASSWORD" type="password" autocomplete="off"></div>
+        <div><label for="AI_PROVIDER">Provedor de IA</label>
+          <select id="AI_PROVIDER">
+            <option value="claude">Claude</option><option value="openai">ChatGPT</option><option value="grok">Grok</option>
+            <option value="mistral">Mistral</option><option value="gemini">Gemini</option><option value="vertex">Vertex AI</option>
+          </select></div>
+        <div><label for="AI_MODEL">Modelo (opcional)</label><input id="AI_MODEL" autocomplete="off"></div>
       </div>
+      <label for="AI_KEY">Chave de IA (para o Chat de Teste)</label>
+      <input id="AI_KEY" type="password" autocomplete="off">
       <div class="row">
         <div><label for="WEB_PROXY">Proxy da Empresa (opcional)</label>
           <input id="WEB_PROXY" autocomplete="off" placeholder="http://joao.silva@proxy.empresa.com.br:3128"></div>
         <div><label for="WEB_PROXY_PASSWORD">Senha do Proxy</label>
           <input id="WEB_PROXY_PASSWORD" type="password" autocomplete="new-password"></div>
       </div>
-      <label for="GOOGLE_API_KEY">Chave Gemini (para o Chat de Teste)</label>
-      <input id="GOOGLE_API_KEY" type="password" autocomplete="off">
     </section>
   </div>
   <div class="stack">
@@ -121,7 +125,7 @@
   </section>
   <section class="chat">
     <h2>Chat de Teste (faz o papel do Coach)</h2>
-    <div class="log" id="chatlog"><span class="note">Exemplo: "abra o quotes.toscrape.com, entre com o meu login e colete as citações das 2 primeiras páginas". Precisa da Chave Gemini.</span></div>
+    <div class="log" id="chatlog"><span class="note">Exemplo: "abra o quotes.toscrape.com, entre com o meu login e colete as citações das 2 primeiras páginas". Precisa da Chave de IA. Login e senha do site vão nos Parâmetros de Entrada.</span></div>
     <div class="row"><input id="chatmsg" placeholder="Escreva para a IA…"><button class="primary" id="chatsend" style="flex:0 0 auto">Enviar</button></div>
   </section>
 </div>

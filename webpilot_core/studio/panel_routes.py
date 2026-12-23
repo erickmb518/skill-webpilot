@@ -7,7 +7,7 @@ and sends the recorded steps to the editor. The person is the one of the panel t
 person drive the same session.
 """
 import json
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 
 from pydantic import BaseModel, Field, ValidationError
 from starlette.requests import Request
@@ -25,7 +25,7 @@ BASE = "/panels/studio"
 class OpenBody(BaseModel):
     start_url: str = Field(min_length=1, max_length=2000)
     steps: Optional[List[Dict[str, Any]]] = None
-    params: List[str] = Field(default_factory=list, max_length=20)
+    params: List[Union[str, Dict[str, str]]] = Field(default_factory=list, max_length=20)
     replay: bool = False
     viewport: str = "desktop"
 
@@ -150,7 +150,7 @@ def register(skill: Any) -> None:
     async def act_route(request: Request, ctx: Any) -> Response:
         try:
             req = actions.StudioAction.model_validate(await _body(request))
-            return JSONResponse(await actions.perform(await store.get(key_of(ctx)), req, ctx.secret))
+            return JSONResponse(await actions.perform(await store.get(key_of(ctx)), req))
         except ValidationError as exc:
             return _invalid(exc)
         except PilotError as exc:

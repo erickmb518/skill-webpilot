@@ -27,7 +27,7 @@ outros sistemas do nexNation.
 |---|---|---|
 | Abrir Página (`goto`) | ambos | Abre um endereço |
 | Clicar (`click`) | Navegador | Clica no elemento |
-| Preencher (`fill`) | Navegador | Escreve num campo (aceita o seu login: `{{secrets.SITE_USER}}`, `{{secrets.SITE_PASSWORD}}`) |
+| Preencher (`fill`) | Navegador | Escreve num campo (login e senha vêm de parâmetros: `{{params.usuario}}`, `{{params.senha}}`) |
 | Escolher Opção (`select`) | Navegador | Escolhe uma opção de lista pelo valor ou pelo texto |
 | Apertar Tecla (`press`) | Navegador | Enter, Tab, Escape... |
 | Esperar Elemento (`wait_for`) | Navegador | Espera o elemento aparecer, sumir ou existir |
@@ -41,8 +41,9 @@ outros sistemas do nexNation.
 | Baixar Arquivo (`download`) | ambos | Baixa o arquivo do link (Leve) ou do clique (Navegador), até 20 MB |
 | Conferir Página (`assert`) | ambos | Para a rotina se o elemento ou o texto esperado não estiver na página |
 
-Valores aceitam `{{params.nome}}` (entrada), `{{vars.nome}}` (o que um passo anterior guardou) e, só em Preencher e
-Escolher Opção, `{{secrets.SITE_USER}}` e `{{secrets.SITE_PASSWORD}}`. A extração usa seletores CSS; no Navegador,
+Valores aceitam `{{params.nome}}` (entrada, inclusive usuário e senha do site) e `{{vars.nome}}` (o que um passo
+anterior guardou). Parâmetro com nome de senha (`senha`, `password`, `token`, `chave`...) aparece como `••••••` no
+histórico da execução. A extração usa seletores CSS; no Navegador,
 as ações de clique e preenchimento aceitam também seletores como `text=Entrar`.
 
 Um passo marcado como **Opcional** que falha fica registrado como pulado e a rotina segue.
@@ -73,8 +74,9 @@ imagem da página, e cada ação vira um passo (com o seletor do elemento). No m
 tabela, um item de lista ou um texto propõe o passo de extração com a prévia das linhas; **Marcar Próxima** aponta o
 botão de próxima página. **Enviar ao Editor** leva os passos para a rotina, que é gravada como qualquer edição.
 
-- Campo de senha é sempre gravado como `{{secrets.SITE_PASSWORD}}`; em **Gravar Como** a pessoa escolhe Usuário do
-  Site, Senha do Site ou Parâmetro, e o valor digitado não fica no passo.
+- O valor digitado igual ao exemplo de um parâmetro de entrada vira `{{params.nome}}`. Senha só é gravada como
+  parâmetro: em **Gravar Como Parâmetro** a pessoa escolhe qual (o estúdio digita o exemplo); senha digitada que não
+  é exemplo de nenhum parâmetro não vira passo.
 - O Coach conduz o mesmo navegador pela conversa (ferramentas `webpilot_studio_*`): a pessoa vê tudo no painel.
 - Um estúdio por pessoa; fecha sozinho depois de 10 minutos sem uso. Precisa do motor Navegador da instalação.
 

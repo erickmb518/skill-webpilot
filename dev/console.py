@@ -195,7 +195,7 @@ class Console:
             return await self._call(name, args, self._secrets_header(secrets))
 
         return JSONResponse(await chat_turn(body.get("history") or [], str(body.get("message") or ""),
-                                            str(secrets.get("GOOGLE_API_KEY") or ""), call_tool))
+                                            lambda name: str(secrets.get(name) or ""), call_tool))
 
     def app(self) -> Starlette:
         return Starlette(routes=[

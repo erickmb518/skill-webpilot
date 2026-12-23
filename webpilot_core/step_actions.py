@@ -112,7 +112,7 @@ async def run_step(engine: Engine, step: Dict[str, Any], env: StepEnv) -> Option
     if action in ("fill", "select"):
         value = render(str(step.get("value") or ""))
         await (engine.fill if action == "fill" else engine.select)(selector, value, timeout)
-        hidden = env.scope.uses_secret(str(step.get("value") or ""))
+        hidden = env.scope.hides(str(step.get("value") or ""))
         return f"{_short(selector)} = {'••••••' if hidden else _short(value, 40)}"
     if action == "press":
         await engine.press(str(step["key"]), selector or None, timeout)

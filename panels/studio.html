@@ -80,9 +80,8 @@
         <h3 id="fieldLabel">Campo</h3>
         <input id="fieldValue" style="width:100%" autocomplete="off">
         <div class="row"><label for="fieldFrom">Gravar Como</label>
-          <select id="fieldFrom"><option value="typed">Texto Digitado</option><option value="SITE_USER">Usuário do Site</option>
-            <option value="SITE_PASSWORD">Senha do Site</option><option value="param">Parâmetro</option></select></div>
-        <div class="row" id="paramRow" hidden><input id="paramName" placeholder="nome_do_parametro"></div>
+          <select id="fieldFrom"><option value="typed">Texto Digitado</option><option value="param">Parâmetro</option></select></div>
+        <div class="row" id="paramRow" hidden><input id="paramName" list="paramList" placeholder="nome_do_parametro"><datalist id="paramList"></datalist></div>
         <div class="row" id="optionRow" hidden><select id="optionValue" style="flex:1"></select></div>
         <div class="row"><button class="primary" id="fillBtn">Preencher</button><button id="fillEnterBtn">Preencher e Enter</button></div>
       </div>
@@ -390,7 +389,8 @@
     $("fieldLabel").textContent = (f.kind === "select" ? "Lista: " : "Campo: ") + (f.label || f.text || f.selector);
     $("fieldValue").hidden = f.kind === "select"; $("optionRow").hidden = f.kind !== "select";
     $("fieldValue").type = f.password ? "password" : "text"; $("fieldValue").value = "";
-    $("fieldFrom").value = f.password ? "SITE_PASSWORD" : "typed"; $("paramRow").hidden = true;
+    $("fieldFrom").value = f.password ? "param" : "typed"; $("paramRow").hidden = !f.password;
+    $("paramList").innerHTML = (item.params || []).map((p) => `<option value="${esc(p.name)}">`).join("");
     if (f.kind === "select") $("optionValue").innerHTML = (f.options || []).map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join("");
     $("screen").focus();  // type on the screen, or use this card to record as key or parameter
   }
@@ -428,7 +428,7 @@
     const item = data.artifact || data;
     say("Abrindo o navegador…");
     const out = await api("open", {start_url: $("startUrl").value.trim(), steps: $("replay").checked ? item.steps : null,
-      params: (item.params || []).map((p) => p.name), replay: $("replay").checked && !$("replayRow").hidden});
+      params: (item.params || []).map((p) => ({name: p.name, example: p.example || ""})), replay: $("replay").checked && !$("replayRow").hidden});
     version = -1; if (streamAbort) streamAbort.abort(); apply(out); say(out.replay ? out.replay.message : "Estúdio aberto.");
   });
   $("goBtn").onclick = () => run(async () => { const out = await api("act", {action: "goto", url: $("addr").value.trim(), record: $("record").checked}); say(out.message); await refreshState(); });

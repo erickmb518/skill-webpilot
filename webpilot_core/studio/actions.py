@@ -3,8 +3,8 @@
 webpilot_core/studio/actions.py - What the panel and the Coach can do in a live studio, and how it becomes steps.
 
 Both sides send the same ``StudioAction``. Interactions run on the open page and, when ``record`` is on, become routine
-steps with a stable selector. Values typed into login fields are never recorded: they become ``{{secrets.*}}``
-(password fields always), and values that change per run become ``{{params.*}}``. Extraction is tried on the current
+steps with a stable selector. A value equal to a parameter's example is recorded as ``{{params.*}}``
+and a password is recorded only as a parameter. Extraction is tried on the current
 page before it is added, so the person sees the rows the step will give.
 """
 import asyncio
@@ -19,7 +19,7 @@ from webpilot_core.safe_http import resolve_public_async
 from webpilot_core.step_actions import StepEnv, run_step
 from webpilot_core.studio import page_js
 from webpilot_core.studio.session import StudioSession
-from webpilot_core.templating import SECRET_NAMES, Scope
+from webpilot_core.templating import Scope
 from webpilot_core.validation import validate_routine
 
 TIMEOUT_MS = 15_000
@@ -27,7 +27,7 @@ FRAME_QUALITY = 55
 PREVIEW_ROWS = 10
 EXTRACT_ACTIONS = ("extract_text", "extract_attribute", "extract_table", "extract_list", "assert")
 SKIP_ON_REPLAY = ("screenshot", "download")
-ValueFrom = Literal["typed", "SITE_USER", "SITE_PASSWORD", "param"]
+ValueFrom = Literal["typed", "param"]
 ActionName = Literal["click_at", "click", "fill", "select", "press", "scroll", "goto", "back", "wait_for", "type",
                      "commit_typing"]
 
@@ -103,32 +103,43 @@ async def _target(session: StudioSession, req: StudioAction) -> str:
                      "Informe o seletor CSS ou o número do elemento da leitura da tela.")
 
 
-def _typed_value(req: StudioAction, secret: Callable[[str], str], password: bool) -> tuple:
+def _param_of(session: StudioSession, text: str) -> str:
+    """Name of the input parameter whose example is exactly ``text`` (empty when none)."""
+    return next((name for name, example in session.examples.items() if text and example == text), "")
+
+
+def _password_needs_param() -> PilotError:
+    return PilotError("PASSWORD_NEEDS_PARAM", "A senha não foi gravada.",
+                      "Senha digitada no Estúdio só é gravada como um parâmetro de entrada, nunca como texto.",
+                      "Crie um parâmetro (ex.: senha) com o exemplo igual à senha e escolha Gravar Como Parâmetro.")
+
+
+def _typed_value(session: StudioSession, req: StudioAction, password: bool) -> tuple:
     """(text typed in the page, value recorded in the step)."""
-    source = "SITE_PASSWORD" if password and req.value_from == "typed" else req.value_from
-    if source in SECRET_NAMES:
-        text = req.value or secret(source)
+    name = req.param if req.value_from == "param" else _param_of(session, req.value)
+    if req.value_from == "param" and not NAME_RE.match(name or ""):
+        raise PilotError("INVALID_NAME", "Nome de parâmetro inválido.",
+                         "Use minúsculas, números e _, começando por letra.", "Exemplo: cpf, senha, data_inicio.")
+    if name:
+        text = req.value or session.examples.get(name, "")
         if not text:
-            raise PilotError("SECRET_MISSING", "Falta o valor para digitar.",
-                             f"O campo é gravado como {source} e você não digitou nem cadastrou essa chave.",
-                             "Digite o valor (ele não fica gravado) ou cadastre em Minhas Chaves.")
-        return text, "{{secrets." + source + "}}"
-    if source == "param":
-        if not NAME_RE.match(req.param or ""):
-            raise PilotError("INVALID_NAME", "Nome de parâmetro inválido.",
-                             "Use minúsculas, números e _, começando por letra.", "Exemplo: cpf, data_inicio.")
-        return req.value, "{{params." + req.param + "}}"
+            raise PilotError("PARAM_WITHOUT_EXAMPLE", f"O parâmetro '{name}' não tem exemplo para digitar.",
+                             "O Estúdio digita o exemplo do parâmetro na página.",
+                             "Preencha o exemplo do parâmetro na rotina ou digite o valor no campo.")
+        return text, "{{params." + name + "}}"
+    if password:
+        raise _password_needs_param()
     return req.value, req.value
 
 
 @guarded
-async def perform(session: StudioSession, req: StudioAction, secret: Callable[[str], str]) -> Dict[str, Any]:
+async def perform(session: StudioSession, req: StudioAction) -> Dict[str, Any]:
     """
     Run one interaction on the live page and record it when asked.
 
     @pattern Command / Recorder
     @governedBy AGENTS.md#segurança
-    @preExecution Open session; ``secret`` reads the person's keys (empty when absent).
+    @preExecution Open session; ``session.examples`` holds the routine's parameter examples.
     @postExecution ``{"ok", "message", "step"?, "info"?}``; the session version moves on every change.
     """
     engine, page = session.engine, session.page
@@ -157,13 +168,12 @@ async def perform(session: StudioSession, req: StudioAction, secret: Callable[[s
             selector = await _target(session, req)
             password = bool(await page.evaluate("(s) => { const e = document.querySelector(s); return !!e && e.type === 'password'; }",
                                                 selector))
-            text, recorded = _typed_value(req, secret, password)
+            text, recorded = _typed_value(session, req, password)
             await (engine.fill if req.action == "fill" else engine.select)(selector, text, TIMEOUT_MS)
-            if req.value_from == "param":
-                session.params.add(req.param)
-            title = {"SITE_USER": "Preencher usuário", "SITE_PASSWORD": "Preencher senha"}.get(
-                "SITE_PASSWORD" if password else req.value_from, f"Preencher {req.param}" if req.value_from == "param"
-                else ("Preencher campo" if req.action == "fill" else "Escolher opção"))
+            used = recorded[len("{{params."):-2] if recorded.startswith("{{params.") else ""
+            if used:
+                session.params.add(used)
+            title = f"Preencher {used}" if used else ("Preencher campo" if req.action == "fill" else "Escolher opção")
             step = _record(session, {"action": req.action, "title": title, "selector": selector, "value": recorded},
                            req.record)
         elif req.action == "press":
@@ -186,17 +196,18 @@ async def perform(session: StudioSession, req: StudioAction, secret: Callable[[s
                 return {"ok": True, "message": "Nada a gravar: nenhum campo com foco.", "step": None, "url": page.url}
             typed = await page.evaluate("(s) => { const e = document.querySelector(s); return e ? (e.value ?? e.innerText ?? '') : ''; }",
                                         focused["selector"])
-            recorded = "{{secrets.SITE_PASSWORD}}" if focused.get("password") else _screen_value(str(typed), secret)
+            recorded = _screen_value(session, str(typed), bool(focused.get("password")))
             if recorded is None:
-                return {"ok": True, "step": None, "url": page.url, "message": "Não gravei este campo: ele contém o seu "
-                        "login. Clique nele e use Gravar Como Usuário do Site ou Senha do Site."}
+                return {"ok": True, "step": None, "url": page.url, "message": "Não gravei a senha: crie um parâmetro "
+                        "de entrada com o exemplo igual a ela, ou clique no campo e use Gravar Como Parâmetro."}
             last = session.steps[-1] if session.steps else None
             if last and last.get("action") == "fill" and last.get("selector") == focused["selector"] and req.record:
                 last["value"] = recorded  # keep typing in the same field: one step
                 step = last
             else:
-                step = _record(session, {"action": "fill", "title": "Preencher senha" if focused.get("password")
-                                         else "Preencher campo", "selector": focused["selector"], "value": recorded},
+                used = recorded[len("{{params."):-2] if recorded.startswith("{{params.") else ""
+                step = _record(session, {"action": "fill", "title": f"Preencher {used}" if used else "Preencher campo",
+                                         "selector": focused["selector"], "value": recorded},
                                req.record)
         elif req.action == "goto":
             await resolve_public_async(req.url)
@@ -253,15 +264,14 @@ def _seq(session: StudioSession) -> int:
     return session.cast.seq if session.cast is not None else 0
 
 
-def _screen_value(typed: str, secret: Any) -> Optional[str]:
-    """What typing on the screen records: a login typed by hand becomes its key, a value holding one is not recorded."""
-    for name in ("SITE_PASSWORD", "SITE_USER"):
-        value = secret(name) if secret else None
-        if value and typed == value:
-            return "{{secrets.%s}}" % name
-        if value and value in typed:
-            return None
-    return typed[:2000]
+def _screen_value(session: StudioSession, typed: str, password: bool) -> Optional[str]:
+    """What typing on the screen records: the example of a parameter becomes the parameter; a password that is not
+    one is not recorded."""
+    name = _param_of(session, typed)
+    if name:
+        session.params.add(name)
+        return "{{params.%s}}" % name
+    return None if password else typed[:2000]
 
 
 def _field_name(chain: str) -> str:
@@ -335,10 +345,9 @@ async def try_extract(session: StudioSession, step: Dict[str, Any], add: bool = 
             "message": f"O passo dá {count} resultado(s) nesta página." + (" Adicionado à rotina." if add else "")}
 
 
-async def replay(session: StudioSession, steps: List[Dict[str, Any]], params: Dict[str, str],
-                 secret: Callable[[str], str]) -> Dict[str, Any]:
+async def replay(session: StudioSession, steps: List[Dict[str, Any]], params: Dict[str, str]) -> Dict[str, Any]:
     """Run the steps of an existing routine to reach where it stops; stops (without failing) at the first problem."""
-    scope = Scope(params=params, secret=secret)
+    scope = Scope(params=params)
     env = StepEnv(scope, _no_files, asyncio.sleep, _never_cancelled, TIMEOUT_MS)
     done = 0
     for n, step in enumerate(steps, start=1):

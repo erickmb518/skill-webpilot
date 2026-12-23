@@ -1,19 +1,28 @@
 # -*- coding: utf-8 -*-
 """
-webpilot_core/templating.py - ``{{params.x}}``, ``{{vars.x}}`` and ``{{secrets.X}}`` placeholders in step values.
+webpilot_core/templating.py - ``{{params.x}}`` and ``{{vars.x}}`` placeholders in step values.
 
-No expressions, no code: a placeholder is replaced by the value, nothing else. Secrets are the person's own site
-login (``user_secrets``) and are never written to events, logs or the result.
+No expressions, no code: a placeholder is replaced by the value, nothing else. The site login comes from the input
+parameters like any other value; the old ``{{secrets.SITE_USER}}`` / ``{{secrets.SITE_PASSWORD}}`` are recognized only
+to say how to change them.
 """
 import re
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Tuple
+from typing import Any, Dict, List, Tuple
 
 from webpilot_core.errors import PilotError
 
 TOKEN_RE = re.compile(r"\{\{\s*(params|vars|secrets)\.([A-Za-z_][A-Za-z0-9_]*)\s*\}\}")
 ANY_BRACES_RE = re.compile(r"\{\{(.*?)\}\}")
-SECRET_NAMES = ("SITE_USER", "SITE_PASSWORD")
+HIDDEN_PARAM_RE = re.compile(r"senha|password|passwd|pass|token|secret|chave", re.I)
+
+
+def login_keys_removed(name: str) -> PilotError:
+    """Error for a step still using the removed site keys."""
+    return PilotError("LOGIN_KEYS_REMOVED", f"O passo usa {{{{secrets.{name}}}}}, que não existe mais.",
+                      "O login do site agora vem dos Parâmetros de Entrada da rotina.",
+                      "Crie os parâmetros (ex.: usuario e senha) e troque {{secrets." + name + "}} por "
+                      "{{params.usuario}} ou {{params.senha}} no passo; no Estúdio, preencha o campo de novo.")
 
 
 def references(text: str) -> List[Tuple[str, str]]:
@@ -42,10 +51,9 @@ class Scope:
 
     params: Dict[str, str] = field(default_factory=dict)
     vars: Dict[str, Any] = field(default_factory=dict)
-    secret: Callable[[str], str] = lambda _name: ""
 
     def render(self, text: str) -> str:
-        """Replace every placeholder; an unknown variable or a missing secret is an error, never an empty guess."""
+        """Replace every placeholder; an unknown variable is an error, never an empty guess."""
         def value(match: "re.Match[str]") -> str:
             root, name = match.group(1), match.group(2)
             if root == "params":
@@ -56,14 +64,9 @@ class Scope:
                                      "Um passo usa {{vars." + name + "}} antes de algum passo guardar esse nome.",
                                      "Ponha o passo que extrai e guarda essa variável antes deste.")
                 return _as_text(self.vars[name])
-            secret = (self.secret(name) or "").strip()
-            if not secret:
-                raise PilotError("SECRET_MISSING", f"Falta o seu acesso '{name}' para esta rotina.",
-                                 "A rotina usa o seu login do site, mas a chave não foi cadastrada.",
-                                 "Cadastre o usuário e a senha do site no botão Minha Chave da habilidade.")
-            return secret
+            raise login_keys_removed(name)
         return TOKEN_RE.sub(value, text or "")
 
-    def uses_secret(self, text: str) -> bool:
-        """True when ``text`` has a secret placeholder (its rendered value must never be shown)."""
-        return any(root == "secrets" for root, _ in references(text))
+    def hides(self, text: str) -> bool:
+        """True when ``text`` uses a parameter named like a password (its value is not shown in the timeline)."""
+        return any(root == "params" and HIDDEN_PARAM_RE.search(name) for root, name in references(text))

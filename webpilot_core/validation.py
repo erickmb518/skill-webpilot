@@ -3,7 +3,7 @@
 webpilot_core/validation.py - Rules of a routine beyond the JSON Schema (``webpilot_validate`` and the runner).
 
 Checked without network: addresses (scheme and internal names), declared parameters, step fields per action, CSS
-selectors used for extraction, placeholders (a variable must be saved by an earlier step) and where secrets may go.
+selectors used for extraction, placeholders (a variable must be saved by an earlier step) and the removed site keys.
 """
 from typing import Any, Dict, List, Set
 
@@ -13,12 +13,10 @@ from nexstudio_skill import ValidationIssue
 from webpilot_core.actions import ACTIONS, MAX_PAGES, MAX_WAIT_MS, NAME_RE, STATES, parse_field
 from webpilot_core.errors import PilotError
 from webpilot_core.safe_http import normalize_url
-from webpilot_core.templating import SECRET_NAMES, malformed, references
+from webpilot_core.templating import malformed, references
 
 # Text fields of a step that accept placeholders, and the only ones where a secret may appear.
 TEMPLATED = ("url", "value", "selector", "contains", "filename")
-SECRET_FIELDS = ("value",)
-SECRET_ACTIONS = ("fill", "select")
 CSS_ACTIONS = ("extract_text", "extract_attribute", "extract_table", "extract_list", "assert")
 LIST_ACTIONS = ("extract_list", "extract_table")
 
@@ -52,7 +50,7 @@ def _check_placeholders(text: str, path: str, field: str, params: Set[str], save
                         issues: List[ValidationIssue], action: str = "") -> None:
     for bad in malformed(text):
         issues.append(_issue(path, "INVALID_PLACEHOLDER", f"'{bad[:60]}' não é um valor conhecido",
-                             "Use {{params.nome}}, {{vars.nome}} ou {{secrets.SITE_USER}} / {{secrets.SITE_PASSWORD}}."))
+                             "Use {{params.nome}} ou {{vars.nome}}."))
     for root, name in references(text):
         if root == "params" and name not in params:
             issues.append(_issue(path, "UNKNOWN_PARAM", f"o parâmetro '{name}' não está declarado",
@@ -61,13 +59,8 @@ def _check_placeholders(text: str, path: str, field: str, params: Set[str], save
             issues.append(_issue(path, "UNKNOWN_VARIABLE", f"a variável '{name}' não é guardada antes deste passo",
                                  "Ponha antes um passo de extração com Guardar Como igual a esse nome."))
         elif root == "secrets":
-            if name not in SECRET_NAMES:
-                issues.append(_issue(path, "UNKNOWN_SECRET", f"'{name}' não é um acesso conhecido",
-                                     "Use {{secrets.SITE_USER}} ou {{secrets.SITE_PASSWORD}}."))
-            elif field not in SECRET_FIELDS or action not in SECRET_ACTIONS:
-                issues.append(_issue(path, "SECRET_NOT_ALLOWED", "o acesso só pode ir no campo Valor de Preencher",
-                                     "Use {{secrets.*}} só em Valor, para o login não aparecer em endereço nem em "
-                                     "registro."))
+            issues.append(_issue(path, "LOGIN_KEYS_REMOVED", f"{{{{secrets.{name}}}}} não existe mais",
+                                 "Crie um parâmetro de entrada (ex.: usuario, senha) e use {{params.nome}} no lugar."))
 
 
 def _check_step(step: Dict[str, Any], i: int, engine: str, params: Set[str], saved: Set[str],

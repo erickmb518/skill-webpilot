@@ -34,7 +34,8 @@ Argumentos: `start_url`, `engine` (`http` ou `browser`, padrão `http`). Abre a 
 
 ### `webpilot_suggest_steps` (rascunho)
 Argumentos: `goal` (objetivo em português), `start_url`, `engine`. Inspeciona a página e pede à IA os passos, usando a
-chave Gemini de quem chamou (`GOOGLE_API_KEY` em Minha Chave; sem ela: `AI_NOT_CONFIGURED`). Devolve `steps` (já no
+IA de quem chamou (`AI_PROVIDER`, `AI_KEY` e `AI_MODEL` em Minha Chave: Claude, ChatGPT, Grok, Mistral, Gemini ou Vertex
+AI; sem chave: `AI_NOT_CONFIGURED`). Devolve `steps` (já no
 formato da rotina e só com ações do catálogo), `issues` (o que a validação apontou), `usage` e `message`. Não grava
 nada: aplique os passos à rotina com o salvamento do nexStudio.
 
@@ -59,10 +60,10 @@ Argumentos: `include_image` (padrão `false`). Devolve `url`, `title`, `elements
 
 ### `webpilot_studio_act` (rascunho)
 Argumentos: `action` (`click`, `fill`, `select`, `press`, `scroll`, `goto`, `back`, `wait_for`), `element` (número da
-última leitura) ou `selector`, `value`, `value_from` (`typed`, `SITE_USER`, `SITE_PASSWORD`, `param`), `param`, `key`,
-`amount`, `url` e `record` (padrão `true`). Faz a ação e grava o passo. Com `value_from` `SITE_USER`/`SITE_PASSWORD`, o
-estúdio digita a chave da pessoa (ou `value`, se vier) e grava `{{secrets.*}}`; campo de senha é sempre gravado como
-`{{secrets.SITE_PASSWORD}}`. Com `param`, grava `{{params.<param>}}`. `back` não vira passo. Devolve `step`, `url` e
+última leitura) ou `selector`, `value`, `value_from` (`typed` ou `param`), `param`, `key`,
+`amount`, `url` e `record` (padrão `true`). Faz a ação e grava o passo. Com `param`, grava `{{params.<param>}}` e, sem
+`value`, digita o exemplo do parâmetro. Com `typed`, um valor igual ao exemplo de um parâmetro também vira
+`{{params.<nome>}}`; em campo de senha, um valor que não é exemplo de parâmetro é recusado (`PASSWORD_NEEDS_PARAM`). `back` não vira passo. Devolve `step`, `url` e
 `message`.
 
 ### `webpilot_studio_extract` (rascunho)

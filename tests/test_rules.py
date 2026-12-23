@@ -34,17 +34,16 @@ def test_browser_actions_refused_on_light_engine_but_accepted_on_browser() -> No
     assert codes(routine(step, params=params, engine="browser")) == []
 
 
-def test_placeholders_must_be_declared_saved_before_and_secrets_only_in_fill() -> None:
+def test_placeholders_must_be_declared_and_saved_before_and_site_keys_are_gone() -> None:
     assert "UNKNOWN_PARAM" in codes(routine({"action": "goto", "url": "https://a.com/{{params.x}}"}))
     assert "UNKNOWN_VARIABLE" in codes(routine({"action": "goto", "url": "{{vars.link}}"},
                                                {"action": "extract_attribute", "selector": "a", "attribute": "href",
                                                 "save_as": "link"}))
-    assert "SECRET_NOT_ALLOWED" in codes(routine({"action": "goto", "url": "https://a.com/?p={{secrets.SITE_PASSWORD}}"}))
-    assert "SECRET_NOT_ALLOWED" in codes(routine({"action": "assert", "contains": "x", "value": "{{secrets.SITE_USER}}"}))
-    assert "UNKNOWN_SECRET" in codes(routine({"action": "fill", "selector": "#a", "value": "{{secrets.TOKEN}}"},
-                                             engine="browser"))
+    assert "LOGIN_KEYS_REMOVED" in codes(routine({"action": "fill", "selector": "#a", "value": "{{secrets.SITE_USER}}"},
+                                                 engine="browser"))
     assert "INVALID_PLACEHOLDER" in codes(routine({"action": "goto", "url": "https://a.com/{{ env.HOME }}"}))
-    ok = routine({"action": "fill", "selector": "#senha", "value": "{{secrets.SITE_PASSWORD}}"}, engine="browser")
+    ok = routine({"action": "fill", "selector": "#senha", "value": "{{params.senha}}"}, engine="browser")
+    ok["params"] = [{"name": "senha", "label": "Senha"}]
     assert codes(ok) == []
 
 

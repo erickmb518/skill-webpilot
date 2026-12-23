@@ -32,6 +32,7 @@ class StudioSession:
     start_url: str = ""
     steps: List[Dict[str, Any]] = field(default_factory=list)
     params: Set[str] = field(default_factory=set)
+    examples: Dict[str, str] = field(default_factory=dict)
     elements: List[Dict[str, Any]] = field(default_factory=list)
     version: int = 0
     notice: str = ""

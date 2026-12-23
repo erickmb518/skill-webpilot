@@ -87,7 +87,7 @@ async def execute_routine(run: Run, engine_factory: Optional[EngineFactory] = No
     try:
         _ensure_valid(artifact)
         given = (run.input or {}).get("params") or []
-        scope = Scope(params=resolve_params(artifact, given), secret=run.call.secret)
+        scope = Scope(params=resolve_params(artifact, given))
         proxy = await proxy_from(run.call.secret)
     except PilotError as exc:
         raise failure(exc) from None

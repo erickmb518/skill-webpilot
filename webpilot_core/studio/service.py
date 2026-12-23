@@ -22,7 +22,7 @@ def error_body(exc: PilotError) -> Dict[str, Any]:
 
 
 async def open_studio(key: Key, start_url: str, *, steps: Optional[List[Dict[str, Any]]] = None,
-                      declared: Optional[List[str]] = None, values: Optional[Dict[str, str]] = None,
+                      declared: Optional[List[Any]] = None, values: Optional[Dict[str, str]] = None,
                       secret: Callable[[str], str] = lambda _n: "", do_replay: bool = False,
                       viewport: str = "desktop") -> Dict[str, Any]:
     """
@@ -33,7 +33,8 @@ async def open_studio(key: Key, start_url: str, *, steps: Optional[List[Dict[str
     @preExecution ``key`` from a verified token; the browser server configured.
     @postExecution Open session at the page; ``PilotError`` when the address is refused or the browser is missing.
     """
-    values = dict(values or {})
+    examples = _examples(declared)
+    values = {**examples, **dict(values or {})}
     url = Scope(params=values).render((start_url or "").strip())
     if not url or "{{" in url:
         raise PilotError("URL_HAS_PARAMS", "O endereço inicial precisa de valores para abrir.",
@@ -51,15 +52,29 @@ async def open_studio(key: Key, start_url: str, *, steps: Optional[List[Dict[str
     width, height = DEFAULT_VIEWPORTS.get(viewport, DEFAULT_VIEWPORTS["desktop"])
     session.cast = Screencast(engine._context, engine._page, width, height)
     session.start_url = start_url.strip()
-    session.params = {p for p in (declared or []) if p} | set(values)
+    session.examples = {k: v for k, v in values.items() if v}
+    session.params = {_name(p) for p in (declared or []) if _name(p)} | set(values)
     session.params |= {name for root, name in references(start_url) if root == "params"}
     report: Dict[str, Any] = {}
     if steps:
         session.steps = [dict(s) for s in steps][:100]
         if do_replay:
-            report = await replay(session, session.steps, values, secret)
+            report = await replay(session, session.steps, values)
     session.changed(report.get("message", ""))
     return {**await state(session), "replay": report or None}
+
+
+def _name(item: Any) -> str:
+    return str(item.get("name") or "") if isinstance(item, dict) else str(item or "")
+
+
+def _examples(declared: Optional[List[Any]]) -> Dict[str, str]:
+    """Example values of the routine's input parameters (they fill the login and the address while recording)."""
+    out: Dict[str, str] = {}
+    for item in declared or []:
+        if isinstance(item, dict) and item.get("name") and str(item.get("example") or "").strip():
+            out[str(item["name"])] = str(item["example"])
+    return out
 
 
 async def state(session: StudioSession) -> Dict[str, Any]:

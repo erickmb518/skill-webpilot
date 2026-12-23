@@ -31,7 +31,7 @@ step_schema = {
         "action": s("Ação do passo.", enum=list(ACTIONS)),
         "title": s("Nome curto do passo, mostrado no histórico.", maxLength=120),
         "selector": s("Seletor do elemento (CSS; no motor Navegador também text=...). Aceita {{params.*}}.", maxLength=500),
-        "value": s("Valor a preencher ou escolher (aceita {{params.*}}, {{vars.*}} e {{secrets.SITE_USER}}/{{secrets.SITE_PASSWORD}}); em Conferir Página, a mensagem de erro.", maxLength=2000),
+        "value": s("Valor a preencher ou escolher (aceita {{params.*}} e {{vars.*}}; login e senha vêm de parâmetros); em Conferir Página, a mensagem de erro.", maxLength=2000),
         "url": s("Endereço a abrir (aceita {{params.*}} e {{vars.*}}).", maxLength=2000),
         "key": s("Tecla a apertar: Enter, Tab, Escape, ArrowDown...", maxLength=40),
         "attribute": s("Atributo a extrair: href, src, value, title...", maxLength=64),
@@ -180,7 +180,7 @@ def secret(name, pt, en, dpt, den, url=None):
     return item
 
 manifest = {
-    "contract_version": "1.4", "id": "web-pilot", "version": "0.5.0",
+    "contract_version": "1.4", "id": "web-pilot", "version": "0.6.0",
     "name": L("Web Pilot"),
     "description": L("Rotinas de navegação e coleta de dados em sites: abrir páginas, preencher, clicar e extrair textos, tabelas e listas.",
                      "Web navigation and data collection routines: open pages, fill, click and extract texts, tables and lists."),
@@ -190,11 +190,11 @@ manifest = {
     "docs": {"overview": "docs/overview.md", "mcp_manual": "docs/mcp.md", "coach_guide": "docs/coach.md",
              "errors": "docs/errors.md", "changelog": "CHANGELOG.md"},
     "user_secrets": [
-        secret("SITE_USER", "Usuário do Site", "Site User", "Seu usuário no site que a rotina acessa. Vai só no passo Preencher, como {{secrets.SITE_USER}}.", "Your user on the site the routine opens."),
-        secret("SITE_PASSWORD", "Senha do Site", "Site Password", "Sua senha no site que a rotina acessa. Nunca aparece no histórico nem no resultado.", "Your password on the site; never shown in history or results."),
+        secret("AI_PROVIDER", "Provedor de IA", "AI Provider", "Qual IA usar em Sugerir Passos e na conversa: claude, openai (ChatGPT), grok, mistral, gemini ou vertex. Vazio, é deduzido da chave quando dá (sk-ant-, sk-, xai-).", "Which AI to use: claude, openai, grok, mistral, gemini or vertex."),
+        secret("AI_KEY", "Chave de IA", "AI Key", "Sua chave da IA escolhida. O consumo fica na sua conta; nunca aparece no histórico nem no resultado.", "Your key for the chosen AI; usage is billed to your account."),
+        secret("AI_MODEL", "Modelo de IA", "AI Model", "Opcional. Modelo da IA escolhida; vazio usa o padrão (claude-opus-5-5, gpt-5, grok-4, mistral-large-latest ou gemini-3.8-flash).", "Optional. Model of the chosen AI; empty uses the default."),
         secret("WEB_PROXY", "Proxy da Empresa", "Company Proxy", "Opcional. Endereço do proxy da rede da sua empresa, com o seu usuário se ele pedir (http://joao.silva@proxy.empresa.com.br:3128), para sites que só aceitam essa rede.", "Optional. Your company network proxy (with your user if it asks), for sites that accept only that network."),
         secret("WEB_PROXY_PASSWORD", "Senha do Proxy", "Proxy Password", "Opcional. Sua senha no proxy da empresa, como você digita (sem códigos). Nunca aparece no histórico nem no resultado.", "Optional. Your company proxy password, as typed; never shown."),
-        secret("GOOGLE_API_KEY", "Chave Gemini", "Gemini Key", "Sua chave do Google AI Studio, usada só em Sugerir Passos. O consumo fica na sua conta.", "Your Google AI Studio key, used only to suggest steps.", "https://aistudio.google.com/apikey"),
     ],
     "custom_panels": [{
         "id": "estudio", "path": "panels/studio.html",

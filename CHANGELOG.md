@@ -1,5 +1,16 @@
 # Histórico de versões — Web Pilot
 
+## 0.6.0 — 2026-12-23
+
+- **Login pelos parâmetros:** usuário e senha do site saíram de Minha Chave (`SITE_USER`, `SITE_PASSWORD`) e passam a
+  vir dos Parâmetros de Entrada, como qualquer outro valor (`{{params.usuario}}`, `{{params.senha}}`). No Estúdio, um
+  valor igual ao exemplo de um parâmetro vira o parâmetro, e Gravar Como Parâmetro digita o exemplo; senha que não é
+  parâmetro não é gravada (`PASSWORD_NEEDS_PARAM`). Parâmetro com nome de senha aparece como `••••••` no histórico.
+  Rotina antiga com `{{secrets.*}}` para com `LOGIN_KEYS_REMOVED`, dizendo como trocar.
+- **Outras IAs:** Sugerir Passos e o chat de teste usam a IA escolhida pela pessoa: Claude, ChatGPT, Grok, Mistral,
+  Gemini ou Vertex AI (chaves `AI_PROVIDER`, `AI_KEY` e `AI_MODEL`, no lugar de `GOOGLE_API_KEY`). Erros novos:
+  `AI_PROVIDER_UNKNOWN`, `AI_MODEL_NOT_FOUND`, `AI_RATE_LIMITED`, `AI_REFUSED`.
+
 ## 0.5.0 — 2026-12-23
 
 - **Sem código na tela:** o editor no nexStudio tem só Nome, Descrição, Parâmetros (nome e exemplo do valor) e o

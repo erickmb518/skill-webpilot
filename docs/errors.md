@@ -83,9 +83,11 @@ Como corrigir: informe o parâmetro na entrada da execução, com o mesmo nome d
 Um passo usa `{{vars.nome}}` antes de algum passo guardar essa variável.
 Como corrigir: ponha antes o passo de extração com Guardar Como igual ao nome usado.
 
-## SECRET_MISSING
-A rotina usa o seu login do site (`{{secrets.SITE_USER}}` ou `{{secrets.SITE_PASSWORD}}`) e ele não foi cadastrado.
-Como corrigir: cadastre o usuário e a senha do site no botão Minha Chave da habilidade.
+## LOGIN_KEYS_REMOVED
+A rotina ainda usa `{{secrets.SITE_USER}}` ou `{{secrets.SITE_PASSWORD}}`, que saíram na versão 0.6.0: o login do
+site agora vem dos Parâmetros de Entrada.
+Como corrigir: crie os parâmetros (ex.: `usuario` e `senha`) e troque o valor do passo por `{{params.usuario}}` ou
+`{{params.senha}}`; no Estúdio, preencha o campo de novo escolhendo Gravar Como Parâmetro.
 
 ## INVALID_ROUTINE
 A rotina não passou na validação (o primeiro problema vem na mensagem) ou não tem passos.
@@ -121,13 +123,29 @@ Como corrigir: anote o id da execução e avise quem mantém o plugin.
 Testar Endereço, Inspecionar ou Sugerir Passos recebeu um endereço com `{{params.*}}`.
 Como corrigir: informe um endereço de exemplo, com os parâmetros já preenchidos.
 
+## AI_PROVIDER_UNKNOWN
+Falta o Provedor de IA, ou ele não é um dos conhecidos, e a chave não diz de que serviço é.
+Como corrigir: preencha Provedor de IA com `claude`, `openai` (ChatGPT), `grok`, `mistral`, `gemini` ou `vertex`.
+
+## AI_MODEL_NOT_FOUND
+O provedor não conhece o modelo informado (ou o padrão) para a sua chave.
+Como corrigir: informe em Modelo de IA um modelo que a sua conta pode usar, conforme a lista no painel do provedor.
+
+## AI_RATE_LIMITED
+O provedor recusou por limite de pedidos ou de saldo da sua conta.
+Como corrigir: espere um pouco ou confira o saldo da conta no provedor.
+
+## AI_REFUSED
+A IA recusou responder a este objetivo.
+Como corrigir: reescreva o objetivo dizendo só o que abrir, preencher e coletar.
+
 ## AI_NOT_CONFIGURED
-Sugerir Passos foi chamado sem a sua chave Gemini.
-Como corrigir: cadastre a chave no botão Minha Chave da habilidade (crie em aistudio.google.com/apikey).
+Uma função com IA (Sugerir Passos, conversa) foi chamada sem a sua Chave de IA.
+Como corrigir: cadastre Provedor de IA e Chave de IA no botão Minha Chave da habilidade.
 
 ## AI_CREDENTIAL_REJECTED
-O serviço de IA recusou a chave Gemini cadastrada.
-Como corrigir: confira a chave no Google AI Studio e troque-a em Minha Chave.
+O provedor escolhido recusou a Chave de IA (inválida, vencida ou sem acesso ao modelo).
+Como corrigir: confira a chave no painel do provedor e troque-a em Minha Chave.
 
 ## AI_UNAVAILABLE
 O serviço de IA não respondeu ou respondeu com erro.
@@ -138,6 +156,14 @@ A IA não devolveu passos aproveitáveis.
 Como corrigir: escreva o objetivo com mais detalhes (o que abrir, o que preencher, o que coletar).
 
 ## Erros do Estúdio
+
+## PASSWORD_NEEDS_PARAM
+Senha digitada no Estúdio só é gravada como parâmetro de entrada, nunca como texto no passo.
+Como corrigir: crie um parâmetro (ex.: `senha`) com o exemplo igual à senha e escolha Gravar Como Parâmetro.
+
+## PARAM_WITHOUT_EXAMPLE
+O Estúdio ia digitar o exemplo do parâmetro, mas ele está vazio.
+Como corrigir: preencha o exemplo do parâmetro na rotina ou digite o valor no campo.
 
 ## STUDIO_NOT_OPEN
 Nenhum estúdio está aberto para a pessoa (fecha sozinho depois de 10 minutos sem uso).
@@ -213,17 +239,9 @@ Como corrigir: deixe um nome só por parâmetro.
 O passo usa `{{params.nome}}` de um parâmetro não declarado.
 Como corrigir: declare o parâmetro em Parâmetros ou corrija o nome.
 
-## UNKNOWN_SECRET
-O passo usa um acesso que não existe.
-Como corrigir: use `{{secrets.SITE_USER}}` ou `{{secrets.SITE_PASSWORD}}`.
-
-## SECRET_NOT_ALLOWED
-O acesso aparece fora do campo Valor de Preencher ou Escolher Opção.
-Como corrigir: use `{{secrets.*}}` só em Valor, para o login nunca aparecer em endereço nem em registro.
-
 ## INVALID_PLACEHOLDER
-Um valor entre `{{ }}` não é `params`, `vars` nem `secrets`.
-Como corrigir: use `{{params.nome}}`, `{{vars.nome}}` ou `{{secrets.SITE_USER}}`.
+Um valor entre `{{ }}` não é `params` nem `vars`.
+Como corrigir: use `{{params.nome}}` ou `{{vars.nome}}`.
 
 ## NO_STEPS
 A rotina ainda não tem passos (aviso: o rascunho grava, a publicação espera).

@@ -1,7 +1,7 @@
 // dev/console.js - Page of the local console: saved routines (select, name, input parameters, webhook, run, edit,
 // activate, delete), the extracted data and the whole answer. The code of a routine never comes to this page.
 const $ = (id) => document.getElementById(id);
-const KEYS = ["SITE_USER", "SITE_PASSWORD", "WEB_PROXY", "WEB_PROXY_PASSWORD", "GOOGLE_API_KEY"];
+const KEYS = ["AI_PROVIDER", "AI_KEY", "AI_MODEL", "WEB_PROXY", "WEB_PROXY_PASSWORD"];
 let routine = null, timer = null, saveTimer = null, current = null, chatHistory = [], panelReady = false;
 
 const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
@@ -176,3 +176,9 @@ $("chatmsg").addEventListener("keydown", (ev) => { if (ev.key === "Enter") chatS
   $("info").textContent = `${info.name} ${info.version} · motor Navegador ${info.browser ? "ligado" : "desligado (só o Leve)"}`;
   await loadList();
 })();
+
+// The model field shows which model is used when it is left empty (same defaults as webpilot_core/ai/config.py).
+const DEFAULT_MODELS = {claude: "claude-opus-5-5", openai: "gpt-5", grok: "grok-4", mistral: "mistral-large-latest",
+  gemini: "gemini-3.8-flash", vertex: "gemini-3.8-flash"};
+const showModel = () => { $("AI_MODEL").placeholder = `padrão: ${DEFAULT_MODELS[$("AI_PROVIDER").value]}`; };
+$("AI_PROVIDER").addEventListener("change", showModel); showModel();

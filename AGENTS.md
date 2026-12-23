@@ -21,8 +21,12 @@ impede a ativação. Depois de cada mudança, rode `python -m pytest -q` e `pyth
 ## Segurança
 - Todo endereço passa por `safe_http.resolve_public`: no Leve pela `http_session.SafeSession`, no Navegador pelo
   `BrowserGuard` (cada requisição, redirecionamento e WebSocket). Nunca abra um endereço por outro caminho.
-- Estúdio: login digitado nunca vira passo literal (campo de senha sempre `{{secrets.SITE_PASSWORD}}`); a sessão é
+- Estúdio: senha digitada só vira passo como parâmetro de entrada (`{{params.*}}`), nunca literal; a sessão é
   da pessoa do token (empresa + `sub`), nunca de argumento; tudo que o estúdio grava passa por `validate_routine`.
+- IA: só a escolhida pela pessoa (`AI_PROVIDER`, `AI_KEY`, `AI_MODEL`), por `webpilot_core/ai/` (Claude pelo SDK
+  oficial com o endereço fixo `api.anthropic.com`; ChatGPT, Grok e Mistral pelo formato chat completions; Gemini e
+  Vertex AI por `generateContent`). A chave vai só ao provedor escolhido; sem chave ou provedor, erro que diz o que
+  preencher, nunca outra IA no lugar.
 - Proxy: só pela chave `WEB_PROXY` da pessoa (`webpilot_core/proxy.py`), endereço público, nunca logado com
   credencial; falha do proxy é erro, nunca acesso direto. Nada de rodízio de proxies nem disfarce do navegador.
 - Passos são declarativos: nada de executar código vindo da rotina (Python ou JavaScript livre).

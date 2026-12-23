@@ -4,7 +4,7 @@ app.py - Web Pilot skill plugin for nexStudio: web navigation and data collectio
 
 One artifact type, ``routine``: declarative steps (open, click, fill, extract text, tables and repeated lists with
 pagination, download, screenshot, check) run by the light HTTP engine or by a remote browser. Every address passes
-a public-only guard. The person's site login and Gemini key are ``user_secrets``.
+a public-only guard. The person's AI choice and proxy are ``user_secrets``; the site login comes from the input parameters.
 
 Run locally:   NEXSTUDIO_JWKS_URL=https://<nexstudio>/.well-known/nexstudio-skills-jwks.json python app.py
 Validate:      python -m nexstudio_skill.validate app:skill
@@ -25,7 +25,7 @@ from webpilot_core.proxy import proxy_from
 from webpilot_core.runner import execute_routine
 from webpilot_core.http_session import safe_get
 from webpilot_core.studio import coach_tools, panel_routes
-from webpilot_core.suggest import USER_SECRET, suggest_steps
+from webpilot_core.suggest import suggest_steps
 from webpilot_core.validation import validate_routine
 
 ROOT = Path(__file__).parent
@@ -126,7 +126,7 @@ async def webpilot_suggest_steps(
     try:
         soup, final_url = await _open_page(_plain_url(start_url), engine)
         report = await asyncio.to_thread(inspect_html, soup, final_url)
-        answer = await suggest_steps(goal, engine, report, current_call().secret(USER_SECRET))
+        answer = await suggest_steps(goal, engine, report, current_call().secret)
     except PilotError as exc:
         return exc.as_answer()
     draft = {"name": "Sugestão", "engine": engine, "start_url": start_url, "steps": answer["steps"]}

@@ -51,20 +51,26 @@ def test_store_one_session_per_person_with_limit_and_expiry(monkeypatch) -> None
     asyncio.run(scenario())
 
 
-def test_typed_values_never_record_logins() -> None:
-    secret = {"SITE_USER": "ana", "SITE_PASSWORD": "s3nha"}.get
-    assert _typed_value(StudioAction(action="fill", value="s3nha"), secret, password=True) == \
-        ("s3nha", "{{secrets.SITE_PASSWORD}}")
-    assert _typed_value(StudioAction(action="fill", value_from="SITE_USER"), secret, password=False) == \
-        ("ana", "{{secrets.SITE_USER}}")
-    assert _typed_value(StudioAction(action="fill", value="123", value_from="param", param="cpf"), secret, False) == \
+def _with_examples(**examples: str) -> StudioSession:
+    return StudioSession(key=("cbr", "ana"), engine=FakeEngine(), examples=dict(examples))
+
+
+def test_login_is_recorded_only_as_a_parameter() -> None:
+    session = _with_examples(usuario="ana", senha="s3nha")
+    assert _typed_value(session, StudioAction(action="fill", value="s3nha"), password=True) == ("s3nha", "{{params.senha}}")
+    assert _typed_value(session, StudioAction(action="fill", value_from="param", param="usuario"), password=False) == \
+        ("ana", "{{params.usuario}}")
+    assert _typed_value(session, StudioAction(action="fill", value="123", value_from="param", param="cpf"), False) == \
         ("123", "{{params.cpf}}")
-    assert _typed_value(StudioAction(action="fill", value="oi"), secret, False) == ("oi", "oi")
-    with pytest.raises(PilotError) as missing:
-        _typed_value(StudioAction(action="fill", value_from="SITE_PASSWORD"), lambda _n: "", False)
-    assert missing.value.code == "SECRET_MISSING"
+    assert _typed_value(session, StudioAction(action="fill", value="oi"), False) == ("oi", "oi")
+    with pytest.raises(PilotError) as password:
+        _typed_value(session, StudioAction(action="fill", value="outra"), True)
+    assert password.value.code == "PASSWORD_NEEDS_PARAM"
+    with pytest.raises(PilotError) as empty:
+        _typed_value(session, StudioAction(action="fill", value_from="param", param="cpf"), False)
+    assert empty.value.code == "PARAM_WITHOUT_EXAMPLE"
     with pytest.raises(PilotError):
-        _typed_value(StudioAction(action="fill", value="x", value_from="param", param="CPF!"), secret, False)
+        _typed_value(session, StudioAction(action="fill", value="x", value_from="param", param="CPF!"), False)
 
 
 def test_extraction_proposals() -> None:
@@ -137,11 +143,13 @@ def test_console_chat_runs_tools_and_drops_images() -> None:
             answer["image_jpeg_base64"] = "AAAA"
         return answer
 
-    out = asyncio.run(chat_turn([], "entre no site", "chave-teste", call_tool, transport=httpx.MockTransport(gemini)))
+    keys = {"AI_PROVIDER": "gemini", "AI_KEY": "chave-teste"}.get
+    out = asyncio.run(chat_turn([], "entre no site", lambda n: keys(n) or "", call_tool,
+                                transport=httpx.MockTransport(gemini)))
     assert calls == ["webpilot_studio_look", "webpilot_studio_act"] and out["reply"] == "Pronto: cliquei em Entrar."
     assert any("inlineData" in p for p in sent[1]["contents"][-1]["parts"])
     assert "AAAA" not in json.dumps(out["history"]) and len(out["trace"]) == 2
-    assert asyncio.run(chat_turn([], "oi", "", call_tool))["reply"].startswith("Preencha a Chave Gemini")
+    assert asyncio.run(chat_turn([], "oi", lambda _n: "", call_tool))["reply"].startswith("Falta a sua chave de IA")
 
 
 def test_scrolling_in_a_row_is_one_step() -> None:
@@ -175,11 +183,11 @@ def test_screen_sends_the_newest_frame_and_never_queues() -> None:
     asyncio.run(scenario())
 
 
-def test_typing_on_the_screen_never_records_a_login() -> None:
+def test_typing_on_the_screen_records_parameters_and_never_a_password() -> None:
     from webpilot_core.studio.actions import _screen_value
 
-    secret = {"SITE_USER": "ana", "SITE_PASSWORD": "s3nha"}.get
-    assert _screen_value("ana", secret) == "{{secrets.SITE_USER}}"
-    assert _screen_value("s3nha", secret) == "{{secrets.SITE_PASSWORD}}"
-    assert _screen_value("anax", secret) is None and _screen_value("xs3nhax", secret) is None
-    assert _screen_value("livros", secret) == "livros" and _screen_value("livros", None) == "livros"
+    session = _with_examples(usuario="ana", senha="s3nha")
+    assert _screen_value(session, "ana", False) == "{{params.usuario}}"
+    assert _screen_value(session, "s3nha", True) == "{{params.senha}}"
+    assert _screen_value(session, "outra", True) is None
+    assert _screen_value(session, "livros", False) == "livros"

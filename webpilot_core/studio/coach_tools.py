@@ -44,7 +44,7 @@ def register(skill: Any) -> None:
         steps: Annotated[Optional[List[Dict[str, Any]]], Field(
             description="Passos atuais da rotina, para continuar de onde ela para (opcional).")] = None,
         params: Annotated[Optional[List[ParamValue]], Field(description="Valores de exemplo dos parâmetros.")] = None,
-        replay_steps: Annotated[bool, Field(description="Reproduzir os passos ao abrir (usa as chaves da pessoa).")] = True,
+        replay_steps: Annotated[bool, Field(description="Reproduzir os passos ao abrir (com os valores de exemplo).")] = True,
     ) -> Dict[str, Any]:
         """Abre o Estúdio ao vivo (navegador que a pessoa acompanha no painel Estúdio) no endereço, para montar a rotina junto."""
         try:
@@ -83,9 +83,9 @@ def register(skill: Any) -> None:
                                                 ge=1, le=500)] = None,
         selector: Annotated[str, Field(description="Seletor CSS (em vez do número).", max_length=500)] = "",
         value: Annotated[str, Field(description="Texto para Preencher ou opção para Escolher.", max_length=2000)] = "",
-        value_from: Annotated[Literal["typed", "SITE_USER", "SITE_PASSWORD", "param"], Field(
-            description="typed grava o texto; SITE_USER/SITE_PASSWORD digitam a chave da pessoa e gravam "
-                        "{{secrets.*}}; param grava {{params.<param>}}.")] = "typed",
+        value_from: Annotated[Literal["typed", "param"], Field(
+            description="typed grava o texto (igual ao exemplo de um parâmetro, grava o parâmetro); param grava "
+                        "{{params.<param>}} e, sem value, digita o exemplo dele. Login e senha: sempre param.")] = "typed",
         param: Annotated[str, Field(description="Nome do parâmetro quando value_from=param.", max_length=32)] = "",
         key: Annotated[str, Field(description="Tecla para press (Enter, Tab...).", max_length=40)] = "",
         amount: Annotated[int, Field(description="Pixels para scroll (negativo sobe).", ge=-20000, le=20000)] = 0,
@@ -98,7 +98,7 @@ def register(skill: Any) -> None:
             req = actions.StudioAction(action=action, element=element, selector=selector, value=value,
                                        value_from=value_from, param=param, key=key, amount=amount, url=url,
                                        record=record)
-            return await actions.perform(session, req, _secret)
+            return await actions.perform(session, req)
         except PilotError as exc:
             return error_body(exc)
 

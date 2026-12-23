@@ -1,7 +1,7 @@
 {
   "contract_version": "1.4",
   "id": "web-pilot",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "name": {
     "pt-BR": "Web Pilot",
     "en": "Web Pilot"
@@ -28,26 +28,38 @@
   },
   "user_secrets": [
     {
-      "name": "SITE_USER",
+      "name": "AI_PROVIDER",
       "label": {
-        "pt-BR": "Usuário do Site",
-        "en": "Site User"
+        "pt-BR": "Provedor de IA",
+        "en": "AI Provider"
       },
       "description": {
-        "pt-BR": "Seu usuário no site que a rotina acessa. Vai só no passo Preencher, como {{secrets.SITE_USER}}.",
-        "en": "Your user on the site the routine opens."
+        "pt-BR": "Qual IA usar em Sugerir Passos e na conversa: claude, openai (ChatGPT), grok, mistral, gemini ou vertex. Vazio, é deduzido da chave quando dá (sk-ant-, sk-, xai-).",
+        "en": "Which AI to use: claude, openai, grok, mistral, gemini or vertex."
       },
       "required": false
     },
     {
-      "name": "SITE_PASSWORD",
+      "name": "AI_KEY",
       "label": {
-        "pt-BR": "Senha do Site",
-        "en": "Site Password"
+        "pt-BR": "Chave de IA",
+        "en": "AI Key"
       },
       "description": {
-        "pt-BR": "Sua senha no site que a rotina acessa. Nunca aparece no histórico nem no resultado.",
-        "en": "Your password on the site; never shown in history or results."
+        "pt-BR": "Sua chave da IA escolhida. O consumo fica na sua conta; nunca aparece no histórico nem no resultado.",
+        "en": "Your key for the chosen AI; usage is billed to your account."
+      },
+      "required": false
+    },
+    {
+      "name": "AI_MODEL",
+      "label": {
+        "pt-BR": "Modelo de IA",
+        "en": "AI Model"
+      },
+      "description": {
+        "pt-BR": "Opcional. Modelo da IA escolhida; vazio usa o padrão (claude-opus-5-5, gpt-5, grok-4, mistral-large-latest ou gemini-3.8-flash).",
+        "en": "Optional. Model of the chosen AI; empty uses the default."
       },
       "required": false
     },
@@ -74,19 +86,6 @@
         "en": "Optional. Your company proxy password, as typed; never shown."
       },
       "required": false
-    },
-    {
-      "name": "GOOGLE_API_KEY",
-      "label": {
-        "pt-BR": "Chave Gemini",
-        "en": "Gemini Key"
-      },
-      "description": {
-        "pt-BR": "Sua chave do Google AI Studio, usada só em Sugerir Passos. O consumo fica na sua conta.",
-        "en": "Your Google AI Studio key, used only to suggest steps."
-      },
-      "required": false,
-      "help_url": "https://aistudio.google.com/apikey"
     }
   ],
   "custom_panels": [
@@ -218,7 +217,7 @@
                 },
                 "value": {
                   "type": "string",
-                  "description": "Valor a preencher ou escolher (aceita {{params.*}}, {{vars.*}} e {{secrets.SITE_USER}}/{{secrets.SITE_PASSWORD}}); em Conferir Página, a mensagem de erro.",
+                  "description": "Valor a preencher ou escolher (aceita {{params.*}} e {{vars.*}}; login e senha vêm de parâmetros); em Conferir Página, a mensagem de erro.",
                   "maxLength": 2000
                 },
                 "url": {

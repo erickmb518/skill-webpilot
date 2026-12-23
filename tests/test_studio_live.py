@@ -9,6 +9,8 @@ import os
 
 import pytest
 
+from webpilot_core.errors import PilotError
+
 from tests.fakes import data_url
 
 pytestmark = pytest.mark.skipif(not os.environ.get("BROWSER_WS_ENDPOINT"), reason="sem servidor de navegador")
@@ -24,22 +26,25 @@ def test_studio_records_login_and_extraction() -> None:
     from webpilot_core.studio.session import store
     from webpilot_core.validation import validate_routine
 
-    secret = {"SITE_USER": "ana", "SITE_PASSWORD": "s3nha"}.get
+    params = [{"name": "usuario", "example": "ana"}, {"name": "senha", "example": "s3nha"}]
 
     async def scenario() -> None:
         key = ("teste", "live")
-        await open_studio(key, data_url(LOGIN), secret=secret)
+        await open_studio(key, data_url(LOGIN), declared=params)
         session = await store.get(key)
         seen = await actions.look(session)
         assert any("#user" in line for line in seen["lines"])
-        await actions.perform(session, StudioAction(action="fill", selector="#user", value_from="SITE_USER"), secret)
-        await actions.perform(session, StudioAction(action="fill", selector="#pass", value="digitada"), secret)
-        await session.page.focus("#user")
-        await actions.perform(session, StudioAction(action="type", text="x"), secret)
-        typed = await actions.perform(session, StudioAction(action="commit_typing"), secret)
-        assert typed["step"] is None and "anax" not in str(session.steps)  # the login typed into is never recorded
-        assert len([s for s in session.steps if s["selector"] == "#user"]) == 1
-        await actions.perform(session, StudioAction(action="click", selector="#go"), secret)
+        await actions.perform(session, StudioAction(action="fill", selector="#user", value_from="param", param="usuario"))
+        with pytest.raises(PilotError) as refused:  # a password that is no parameter is never recorded
+            await actions.perform(session, StudioAction(action="fill", selector="#pass", value="digitada"))
+        assert refused.value.code == "PASSWORD_NEEDS_PARAM"
+        await actions.perform(session, StudioAction(action="fill", selector="#pass", value="s3nha"))
+        await session.page.focus("#pass")
+        await actions.perform(session, StudioAction(action="type", text="x"))
+        typed = await actions.perform(session, StudioAction(action="commit_typing"))
+        assert typed["step"] is None and "s3nhax" not in str(session.steps)
+        assert await session.page.input_value("#user") == "ana"
+        await actions.perform(session, StudioAction(action="click", selector="#go"))
         box = await session.page.locator("b.nome").first.bounding_box()
         picked = await actions.pick(session, int(box["x"] + 2), int(box["y"] + 2))
         assert picked["count"] == 3 and picked["preview"][0] == {"nome": "A"}
@@ -49,7 +54,8 @@ def test_studio_records_login_and_extraction() -> None:
         meta, picture = await session.cast.page_map()  # the whole page, without moving where the person is
         assert meta["h"] >= 3000 and len(picture) > 500 and await session.page.evaluate("scrollY") == 700
         routine = session.routine()
-        assert "digitada" not in str(routine) and "{{secrets.SITE_PASSWORD}}" in str(routine)
+        assert "digitada" not in str(routine) and "s3nha" not in str(routine["steps"])
+        assert "{{params.usuario}}" in str(routine) and "{{params.senha}}" in str(routine)
         assert not [i for i in validate_routine(routine) if i.severity == "error"]
         await store.close(key)
 

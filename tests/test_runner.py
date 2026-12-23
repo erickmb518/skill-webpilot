@@ -4,7 +4,6 @@ tests/test_runner.py - Whole runs: pagination on the light engine, browser steps
 """
 import asyncio
 import json
-import os
 
 import httpx
 import pytest
@@ -59,9 +58,10 @@ def test_light_engine_follows_pagination_and_writes_csv(site) -> None:
 def test_browser_login_masks_secret_and_saves_files() -> None:
     browser = ScriptedBrowser({"https://portal.exemplo.com": "<h1>Bem-vindo, Ana</h1><p id='saldo'>R$ 10</p>"})
     art = {"name": "Portal", "engine": "browser", "start_url": "https://portal.exemplo.com",
-           "params": [{"name": "conta", "required": True}], "steps": [
-               {"action": "fill", "selector": "#usuario", "value": "{{secrets.SITE_USER}}"},
-               {"action": "fill", "selector": "#senha", "value": "{{secrets.SITE_PASSWORD}}"},
+           "params": [{"name": "conta", "required": True}, {"name": "usuario", "required": True},
+                      {"name": "senha", "required": True}], "steps": [
+               {"action": "fill", "selector": "#usuario", "value": "{{params.usuario}}"},
+               {"action": "fill", "selector": "#senha", "value": "{{params.senha}}"},
                {"action": "select", "selector": "#conta", "value": "{{params.conta}}"},
                {"action": "press", "key": "Enter"},
                {"action": "wait_for", "selector": "#saldo"},
@@ -70,11 +70,11 @@ def test_browser_login_masks_secret_and_saves_files() -> None:
                {"action": "scroll", "amount": 500},
                {"action": "screenshot", "filename": "painel"},
                {"action": "download", "selector": "a.extrato", "save_as": "arquivo"}]}
-    fake = FakeRun(art, {"params": [{"name": "conta", "value": "123"}]}, {"SITE_USER": "ana", "SITE_PASSWORD": "s3gr3d0"})
+    fake = FakeRun(art, {"params": [{"name": "conta", "value": "123"}, {"name": "usuario", "value": "ana"},
+                                    {"name": "senha", "value": "s3gr3d0"}]})
     result = run(fake, browser)
     assert ("fill", "#senha", "s3gr3d0") in browser.actions and ("select", "#conta", "123") in browser.actions
-    dump = json.dumps(result) + json.dumps(fake.events, default=str)
-    assert "s3gr3d0" not in dump and "ana" not in json.dumps(result["steps"])
+    assert "s3gr3d0" not in json.dumps(fake.events, default=str)  # a password-like parameter is hidden in the timeline
     assert result["data"] == {"saldo": "R$ 10", "arquivo": "extrato.pdf"}
     assert {"painel.png", "extrato.pdf", "dados.json"} <= set(fake.files)
     assert browser.closed
@@ -100,7 +100,8 @@ def test_missing_secret_param_and_cancel() -> None:
         {"action": "fill", "selector": "#senha", "value": "{{secrets.SITE_PASSWORD}}"}]}
     with pytest.raises(SkillFailure) as exc:
         run(FakeRun(art), ScriptedBrowser({}))
-    assert exc.value.error.code == "SECRET_MISSING"
+    error = exc.value.error  # checked before running: says how to move the login to parameters
+    assert error.code == "INVALID_ROUTINE" and "secrets.SITE_PASSWORD" in error.what + error.why + error.fix
     art_param = {"name": "P", "start_url": data_url("<p>x</p>"), "params": [{"name": "cpf", "required": True}],
                  "steps": [{"action": "wait", "ms": 10}]}
     with pytest.raises(SkillFailure) as exc:
@@ -135,14 +136,13 @@ def test_tools_inspect_data_page_and_refuse_params() -> None:
     assert blocked["code"] == "URL_NOT_ALLOWED"
 
 
-def test_suggestion_keeps_only_catalog_steps_and_needs_key(monkeypatch) -> None:
+def test_suggestion_keeps_only_catalog_steps_and_needs_key() -> None:
     raw = {"steps": [{"action": "extract_text", "selector": "h1", "save_as": "t", "evil": "x"},
                      {"action": "run_python", "code": "import os"}, {"action": "wait", "ms": "500"}]}
     assert clean_steps(raw) == [{"action": "extract_text", "selector": "h1", "save_as": "t"},
                                 {"action": "wait", "ms": 500}]
-    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
     with pytest.raises(PilotError) as exc:
-        asyncio.run(suggest_steps("coletar", "http", {}, ""))
+        asyncio.run(suggest_steps("coletar", "http", {}, lambda _n: ""))
     assert exc.value.code == "AI_NOT_CONFIGURED"
     seen = {}
 
@@ -152,7 +152,7 @@ def test_suggestion_keeps_only_catalog_steps_and_needs_key(monkeypatch) -> None:
         return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": text}]}}],
                                          "usageMetadata": {"promptTokenCount": 10, "candidatesTokenCount": 5}})
 
-    answer = asyncio.run(suggest_steps("coletar", "http", {}, "chave-da-pessoa", httpx.MockTransport(handler)))
+    keys = {"AI_PROVIDER": "gemini", "AI_KEY": "chave-da-pessoa"}
+    answer = asyncio.run(suggest_steps("coletar", "http", {}, lambda n: keys.get(n, ""), httpx.MockTransport(handler)))
     assert seen["key"] == "chave-da-pessoa" and len(answer["steps"]) == 2
-    assert answer["usage"]["prompt_tokens"] == 10
-    assert os.environ.get("GOOGLE_API_KEY") is None
+    assert answer["usage"]["prompt_tokens"] == 10 and answer["usage"]["provider"] == "gemini"
