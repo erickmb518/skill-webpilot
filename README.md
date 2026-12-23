@@ -20,15 +20,20 @@ Para subir localmente: `NEXSTUDIO_JWKS_URL=<nexStudio>/.well-known/nexstudio-ski
 
 ### Console de teste
 
-Uma tela local que faz o papel do nexStudio (tokens, API de execuções) para editar, validar e executar rotinas, com
-exemplos prontos em `dev/exemplos.json`:
+Uma tela local que faz o papel do nexStudio (tokens, API de execuções e lista de itens) para gerenciar e executar
+rotinas salvas. Na primeira vez, as rotinas vêm de `dev/exemplos.json`; depois ficam em `dev/.rotinas.json`, que não
+é versionado:
 
 ```bash
 .venv/bin/python dev/console.py                                            # só o motor Leve
 BROWSER_WS_ENDPOINT=ws://127.0.0.1:3999/ .venv/bin/python dev/console.py   # com o servidor de navegador abaixo
 ```
 
-Abra `http://127.0.0.1:8790`. As chaves digitadas ficam só na memória do console. Embaixo ficam o painel **Estúdio**
+Abra `http://127.0.0.1:8790`. A tela tem: seleção da rotina, Nova Rotina, parâmetros de entrada (nome e exemplo),
+webhook (`POST /webhook/{id}` com `X-Webhook-Key`, só rotina ativa), Executar (com os exemplos), Editar, Desativar,
+Excluir, Dados formatados e Resposta Completa. O código da rotina não chega à página. No nexStudio, o webhook e a
+Resposta Completa dependem de uma mudança nele (`docs/proposta-webhook.md`). As chaves digitadas ficam só na memória
+do console. Embaixo ficam o painel **Estúdio**
 (a mesma página que o nexStudio mostra, servida pelo plugin e alimentada pelo console como o nexStudio faria) e um
 **chat de teste** que faz o papel do Coach com as ferramentas `webpilot_studio_*` (precisa da Chave Gemini).
 

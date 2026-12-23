@@ -79,6 +79,21 @@ def data_files(variables: Dict[str, Any]) -> List[FileOut]:
     return files
 
 
+def _values(variables: Dict[str, Any], rows_name: str, order: List[str]) -> List[Dict[str, str]]:
+    """Single values the steps saved, as ``{name, value}`` lines (a list of texts becomes one line); for the screens."""
+    out: List[Dict[str, str]] = []
+    for name in order:
+        value = variables.get(name)
+        if name == rows_name or value is None or isinstance(value, dict):
+            continue
+        if isinstance(value, list):
+            if not value or any(isinstance(v, (dict, list)) for v in value):
+                continue
+            value = "; ".join(str(v) for v in value)
+        out.append({"name": name, "value": str(value)[:2000]})
+    return out[:100]
+
+
 def build_result(*, variables: Dict[str, Any], order: List[str], rows_from: str, pages_visited: int,
                  final_url: str, duration_ms: int, steps: List[Dict[str, Any]]) -> Dict[str, Any]:
     """
@@ -96,6 +111,7 @@ def build_result(*, variables: Dict[str, Any], order: List[str], rows_from: str,
         "row_count": len(rows),
         "rows": preview,
         "data": data_preview(variables, rows_name),
+        "values": _values(variables, rows_name, order),
         "pages_visited": pages_visited,
         "final_url": final_url[:2000],
         "duration_ms": duration_ms,

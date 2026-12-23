@@ -80,6 +80,9 @@ result_schema = {"type": "object", "additionalProperties": False,
         "row_count": {"type": "integer", "description": "Total de linhas coletadas na tabela principal."},
         "rows": {"type": "array", "description": "Prévia das linhas (até 200; todas no arquivo CSV).", "items": {"type": "object", "additionalProperties": {"type": ["string", "null"]}}},
         "data": {"type": "object", "description": "Demais variáveis coletadas (prévia; tudo em dados.json)."},
+        "values": {"type": "array", "maxItems": 100, "description": "Valores soltos coletados, um por linha (para as telas).",
+                   "items": {"type": "object", "additionalProperties": False, "required": ["name", "value"],
+                             "properties": {"name": {"type": "string"}, "value": {"type": "string"}}}},
         "pages_visited": {"type": "integer", "description": "Páginas abertas."},
         "final_url": s("Endereço da última página."),
         "duration_ms": {"type": "integer", "description": "Duração em milissegundos."},
@@ -110,41 +113,22 @@ step_item = {"rows": [
         col(3, "number", "item.timeout_ms", "Tempo Limite", {"min": 1000, "max": 120000, "step": 1000}),
         col(3, "toggle", "item.optional", "Opcional")),
 ]}
-param_item = {"rows": [row(col(3, "text", "item.name", "Nome", {"placeholder": "cpf"}), col(4, "text", "item.label", "Rótulo"),
-                           col(3, "text", "item.example", "Exemplo"), col(2, "toggle", "item.required", "Obrigatório"))]}
-browser_only = {"source": "artifact.engine", "equals": "browser"}
+param_item = {"rows": [row(col(4, "text", "item.name", "Nome", {"placeholder": "cpf_servidor", "help": "Letras minúsculas, números e _. Nos passos vira {{params.nome}}."}),
+                           col(8, "text", "item.example", "Exemplo", {"placeholder": "Ex.: 281.844.708-94", "help": "Um valor de exemplo do que será enviado."}))]}
 editor = {"rows": [
-    row(col(8, "text", "artifact.name", "Nome", {"max_length": 120}),
-        col(4, "select", "artifact.engine", "Motor", {"options": [{"value": "http", "label": "Leve"}, {"value": "browser", "label": "Navegador"}],
-                                                       "help": "Leve lê páginas sem JavaScript; Navegador clica, preenche e faz login."})),
+    row(col(12, "text", "artifact.name", "Nome", {"max_length": 120})),
     row(col(12, "textarea", "artifact.description", "Descrição", {"rows": 2})),
-    row(col(6, "text", "artifact.start_url", "Endereço Inicial", {"placeholder": "https://..."}),
-        col(3, "button", label="Testar Endereço", props={"tool": "webpilot_check_url"}),
-        col(3, "button", label="Inspecionar", props={"tool": "webpilot_inspect_page"})),
-    row(col(9, "textarea", "artifact.goal", "Objetivo", {"rows": 2, "placeholder": "Ex.: buscar o CPF e coletar a tabela de contratos"}),
-        col(3, "button", label="Sugerir Passos", props={"tool": "webpilot_suggest_steps"})),
-    row(col(12, "custom_panel", props={"panel_id": "estudio", "height": 860})),
     row(col(12, "repeat", "artifact.params", "Parâmetros", {"item": param_item, "add_label": "Novo Parâmetro", "max_items": 20})),
-    row(col(12, "repeat", "artifact.steps", "Passos", {"item": step_item, "add_label": "Novo Passo", "max_items": 100})),
-    row(col(3, "number", "artifact.options.timeout_ms", "Tempo Limite", {"min": 1000, "max": 120000, "step": 1000}),
-        col(3, "text", "artifact.options.rows_from", "Tabela Principal", {"placeholder": "produtos"}),
-        col(2, "select", "artifact.options.viewport", "Tela", {"options": [{"value": "desktop", "label": "Computador"}, {"value": "mobile", "label": "Celular"}]}, browser_only),
-        col(2, "toggle", "artifact.options.screenshot_on_error", "Capturar Erro", None, browser_only),
-        col(2, "toggle", "artifact.options.load_images", "Carregar Imagens", {"help": "Imagens, vídeos e fontes deixam a coleta mais lenta; ficam desligados, salvo com Capturar Tela."}, browser_only)),
+    row(col(12, "custom_panel", props={"panel_id": "estudio", "height": 860})),
 ]}
 test_input = {"rows": [
-    row(col(12, "markdown", props={"text": "Informe o valor de cada parâmetro declarado na rotina (nome igual ao do parâmetro)."})),
+    row(col(12, "markdown", props={"text": "Informe o valor de cada parâmetro de entrada (o nome é o mesmo do editor; o exemplo está lá)."})),
     row(col(12, "repeat", "input.params", "Parâmetros", {"item": {"rows": [row(col(4, "text", "item.name", "Nome"), col(8, "text", "item.value", "Valor"))]}, "add_label": "Novo Valor", "max_items": 20})),
 ]}
 result = {"rows": [
-    row(col(3, "metric", "execution.result.row_count", "Linhas", {"format": "integer"}),
-        col(3, "metric", "execution.result.pages_visited", "Páginas", {"format": "integer"}),
-        col(3, "metric", "execution.result.duration_ms", "Duração", {"unit": "ms", "format": "integer"}),
-        col(3, "markdown", "execution.result.final_url", "Página Final")),
+    row(col(12, "table", "execution.result.values", "Valores", {"columns": [{"key": "name", "label": "Campo"}, {"key": "value", "label": "Valor"}], "page_size": 20})),
     row(col(12, "table", "execution.result.rows", "Dados", {"page_size": 20})),
-    row(col(8, "table", "execution.result.steps", "Passos", {"columns": [{"key": "index", "label": "Nº"}, {"key": "title", "label": "Passo"}, {"key": "status", "label": "Situação"}, {"key": "ms", "label": "Tempo"}, {"key": "detail", "label": "Detalhe"}], "page_size": 20}),
-        col(4, "timeline", "execution.events", "Andamento")),
-    row(col(12, "json", "execution.result.data", "Variáveis")),
+    row(col(12, "json", "execution.result.data", "Variáveis")),  # whole result: needs nexStudio (docs/proposta-webhook.md)
 ]}
 
 def data_url(html): return "data:text/html;charset=utf-8;base64," + base64.b64encode(html.encode("utf-8")).decode()
@@ -196,7 +180,7 @@ def secret(name, pt, en, dpt, den, url=None):
     return item
 
 manifest = {
-    "contract_version": "1.4", "id": "web-pilot", "version": "0.4.4",
+    "contract_version": "1.4", "id": "web-pilot", "version": "0.5.0",
     "name": L("Web Pilot"),
     "description": L("Rotinas de navegação e coleta de dados em sites: abrir páginas, preencher, clicar e extrair textos, tabelas e listas.",
                      "Web navigation and data collection routines: open pages, fill, click and extract texts, tables and lists."),

@@ -8,3 +8,6 @@ __pycache__/
 # despejo de memória de processo que travou
 core
 core.*
+
+# rotinas salvas pelo console local
+dev/.rotinas.json

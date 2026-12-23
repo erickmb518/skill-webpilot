@@ -1,5 +1,18 @@
 # Histórico de versões — Web Pilot
 
+## 0.5.0 — 2026-12-23
+
+- **Sem código na tela:** o editor no nexStudio tem só Nome, Descrição, Parâmetros (nome e exemplo do valor) e o
+  Estúdio. Os passos são gravados pelo Estúdio ou pelo Coach, e não há mais campos de passo, motor, endereço ou opções
+  na tela.
+- **Resultado formatado:** novo campo `values` no resultado (valores soltos como `{name, value}`). A tela de
+  resultado mostra Valores, Dados (tabela principal) e as Variáveis.
+- **Console local refeito:** seleção das rotinas salvas, Nova Rotina, parâmetros de entrada (nome e exemplo),
+  Executar (com os exemplos), Editar (Estúdio), Ativar/Desativar, Excluir, Dados formatados e Resposta Completa. O
+  código da rotina não chega à página. Webhook por rotina (`POST /webhook/{id}` com `X-Webhook-Key`), só para
+  rotinas ativas.
+- Proposta ao nexStudio do webhook e da Resposta Completa na tela de resultado: `docs/proposta-webhook.md`.
+
 ## 0.4.4 — 2026-12-23
 
 - **Enviar ao Editor com retorno visível:** o resultado (quantos passos foram enviados, nenhum passo ou o erro)

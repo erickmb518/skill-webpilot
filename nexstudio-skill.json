@@ -1,7 +1,7 @@
 {
   "contract_version": "1.4",
   "id": "web-pilot",
-  "version": "0.4.4",
+  "version": "0.5.0",
   "name": {
     "pt-BR": "Web Pilot",
     "en": "Web Pilot"
@@ -418,6 +418,27 @@
             "type": "object",
             "description": "Demais variáveis coletadas (prévia; tudo em dados.json)."
           },
+          "values": {
+            "type": "array",
+            "maxItems": 100,
+            "description": "Valores soltos coletados, um por linha (para as telas).",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "value"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "pages_visited": {
             "type": "integer",
             "description": "Páginas abertas."
@@ -481,7 +502,7 @@
             {
               "columns": [
                 {
-                  "width": 8,
+                  "width": 12,
                   "component": "text",
                   "source": "artifact.name",
                   "label": {
@@ -490,28 +511,6 @@
                   },
                   "props": {
                     "max_length": 120
-                  }
-                },
-                {
-                  "width": 4,
-                  "component": "select",
-                  "source": "artifact.engine",
-                  "label": {
-                    "pt-BR": "Motor",
-                    "en": "Motor"
-                  },
-                  "props": {
-                    "options": [
-                      {
-                        "value": "http",
-                        "label": "Leve"
-                      },
-                      {
-                        "value": "browser",
-                        "label": "Navegador"
-                      }
-                    ],
-                    "help": "Leve lê páginas sem JavaScript; Navegador clica, preenche e faz login."
                   }
                 }
               ]
@@ -535,84 +534,6 @@
             {
               "columns": [
                 {
-                  "width": 6,
-                  "component": "text",
-                  "source": "artifact.start_url",
-                  "label": {
-                    "pt-BR": "Endereço Inicial",
-                    "en": "Endereço Inicial"
-                  },
-                  "props": {
-                    "placeholder": "https://..."
-                  }
-                },
-                {
-                  "width": 3,
-                  "component": "button",
-                  "label": {
-                    "pt-BR": "Testar Endereço",
-                    "en": "Testar Endereço"
-                  },
-                  "props": {
-                    "tool": "webpilot_check_url"
-                  }
-                },
-                {
-                  "width": 3,
-                  "component": "button",
-                  "label": {
-                    "pt-BR": "Inspecionar",
-                    "en": "Inspecionar"
-                  },
-                  "props": {
-                    "tool": "webpilot_inspect_page"
-                  }
-                }
-              ]
-            },
-            {
-              "columns": [
-                {
-                  "width": 9,
-                  "component": "textarea",
-                  "source": "artifact.goal",
-                  "label": {
-                    "pt-BR": "Objetivo",
-                    "en": "Objetivo"
-                  },
-                  "props": {
-                    "rows": 2,
-                    "placeholder": "Ex.: buscar o CPF e coletar a tabela de contratos"
-                  }
-                },
-                {
-                  "width": 3,
-                  "component": "button",
-                  "label": {
-                    "pt-BR": "Sugerir Passos",
-                    "en": "Sugerir Passos"
-                  },
-                  "props": {
-                    "tool": "webpilot_suggest_steps"
-                  }
-                }
-              ]
-            },
-            {
-              "columns": [
-                {
-                  "width": 12,
-                  "component": "custom_panel",
-                  "props": {
-                    "panel_id": "estudio",
-                    "height": 860
-                  }
-                }
-              ]
-            },
-            {
-              "columns": [
-                {
                   "width": 12,
                   "component": "repeat",
                   "source": "artifact.params",
@@ -626,7 +547,7 @@
                         {
                           "columns": [
                             {
-                              "width": 3,
+                              "width": 4,
                               "component": "text",
                               "source": "item.name",
                               "label": {
@@ -634,34 +555,21 @@
                                 "en": "Nome"
                               },
                               "props": {
-                                "placeholder": "cpf"
+                                "placeholder": "cpf_servidor",
+                                "help": "Letras minúsculas, números e _. Nos passos vira {{params.nome}}."
                               }
                             },
                             {
-                              "width": 4,
-                              "component": "text",
-                              "source": "item.label",
-                              "label": {
-                                "pt-BR": "Rótulo",
-                                "en": "Rótulo"
-                              }
-                            },
-                            {
-                              "width": 3,
+                              "width": 8,
                               "component": "text",
                               "source": "item.example",
                               "label": {
                                 "pt-BR": "Exemplo",
                                 "en": "Exemplo"
-                              }
-                            },
-                            {
-                              "width": 2,
-                              "component": "toggle",
-                              "source": "item.required",
-                              "label": {
-                                "pt-BR": "Obrigatório",
-                                "en": "Obrigatório"
+                              },
+                              "props": {
+                                "placeholder": "Ex.: 281.844.708-94",
+                                "help": "Um valor de exemplo do que será enviado."
                               }
                             }
                           ]
@@ -678,535 +586,10 @@
               "columns": [
                 {
                   "width": 12,
-                  "component": "repeat",
-                  "source": "artifact.steps",
-                  "label": {
-                    "pt-BR": "Passos",
-                    "en": "Passos"
-                  },
+                  "component": "custom_panel",
                   "props": {
-                    "item": {
-                      "rows": [
-                        {
-                          "columns": [
-                            {
-                              "width": 4,
-                              "component": "select",
-                              "source": "item.action",
-                              "label": {
-                                "pt-BR": "Ação",
-                                "en": "Ação"
-                              },
-                              "props": {
-                                "options": [
-                                  {
-                                    "value": "goto",
-                                    "label": "Abrir Página"
-                                  },
-                                  {
-                                    "value": "click",
-                                    "label": "Clicar"
-                                  },
-                                  {
-                                    "value": "fill",
-                                    "label": "Preencher"
-                                  },
-                                  {
-                                    "value": "select",
-                                    "label": "Escolher Opção"
-                                  },
-                                  {
-                                    "value": "press",
-                                    "label": "Apertar Tecla"
-                                  },
-                                  {
-                                    "value": "wait_for",
-                                    "label": "Esperar Elemento"
-                                  },
-                                  {
-                                    "value": "wait",
-                                    "label": "Aguardar"
-                                  },
-                                  {
-                                    "value": "scroll",
-                                    "label": "Rolar Página"
-                                  },
-                                  {
-                                    "value": "extract_text",
-                                    "label": "Extrair Texto"
-                                  },
-                                  {
-                                    "value": "extract_attribute",
-                                    "label": "Extrair Atributo"
-                                  },
-                                  {
-                                    "value": "extract_table",
-                                    "label": "Extrair Tabela"
-                                  },
-                                  {
-                                    "value": "extract_list",
-                                    "label": "Extrair Lista"
-                                  },
-                                  {
-                                    "value": "screenshot",
-                                    "label": "Capturar Tela"
-                                  },
-                                  {
-                                    "value": "download",
-                                    "label": "Baixar Arquivo"
-                                  },
-                                  {
-                                    "value": "assert",
-                                    "label": "Conferir Página"
-                                  }
-                                ]
-                              }
-                            },
-                            {
-                              "width": 8,
-                              "component": "text",
-                              "source": "item.title",
-                              "label": {
-                                "pt-BR": "Nome",
-                                "en": "Nome"
-                              },
-                              "props": {
-                                "placeholder": "Ex.: Abrir resultados"
-                              }
-                            }
-                          ]
-                        },
-                        {
-                          "columns": [
-                            {
-                              "width": 12,
-                              "component": "text",
-                              "source": "item.url",
-                              "label": {
-                                "pt-BR": "Endereço",
-                                "en": "Endereço"
-                              },
-                              "props": {
-                                "placeholder": "https://..."
-                              },
-                              "visible_if": {
-                                "source": "item.action",
-                                "equals": "goto"
-                              }
-                            }
-                          ]
-                        },
-                        {
-                          "columns": [
-                            {
-                              "width": 8,
-                              "component": "text",
-                              "source": "item.selector",
-                              "label": {
-                                "pt-BR": "Seletor",
-                                "en": "Seletor"
-                              },
-                              "props": {
-                                "placeholder": "Ex.: div.produto"
-                              },
-                              "visible_if": {
-                                "source": "item.action",
-                                "in": [
-                                  "click",
-                                  "fill",
-                                  "select",
-                                  "press",
-                                  "wait_for",
-                                  "extract_text",
-                                  "extract_attribute",
-                                  "extract_table",
-                                  "extract_list",
-                                  "download",
-                                  "assert"
-                                ]
-                              }
-                            },
-                            {
-                              "width": 4,
-                              "component": "text",
-                              "source": "item.value",
-                              "label": {
-                                "pt-BR": "Valor",
-                                "en": "Valor"
-                              },
-                              "visible_if": {
-                                "source": "item.action",
-                                "in": [
-                                  "fill",
-                                  "select"
-                                ]
-                              }
-                            }
-                          ]
-                        },
-                        {
-                          "columns": [
-                            {
-                              "width": 4,
-                              "component": "text",
-                              "source": "item.key",
-                              "label": {
-                                "pt-BR": "Tecla",
-                                "en": "Tecla"
-                              },
-                              "props": {
-                                "placeholder": "Enter"
-                              },
-                              "visible_if": {
-                                "source": "item.action",
-                                "equals": "press"
-                              }
-                            },
-                            {
-                              "width": 4,
-                              "component": "text",
-                              "source": "item.attribute",
-                              "label": {
-                                "pt-BR": "Atributo",
-                                "en": "Atributo"
-                              },
-                              "props": {
-                                "placeholder": "href"
-                              },
-                              "visible_if": {
-                                "source": "item.action",
-                                "equals": "extract_attribute"
-                              }
-                            },
-                            {
-                              "width": 4,
-                              "component": "select",
-                              "source": "item.state",
-                              "label": {
-                                "pt-BR": "Estado",
-                                "en": "Estado"
-                              },
-                              "props": {
-                                "options": [
-                                  {
-                                    "value": "visible",
-                                    "label": "Visível"
-                                  },
-                                  {
-                                    "value": "hidden",
-                                    "label": "Oculto"
-                                  },
-                                  {
-                                    "value": "attached",
-                                    "label": "Na Página"
-                                  }
-                                ]
-                              },
-                              "visible_if": {
-                                "source": "item.action",
-                                "equals": "wait_for"
-                              }
-                            }
-                          ]
-                        },
-                        {
-                          "columns": [
-                            {
-                              "width": 12,
-                              "component": "list",
-                              "source": "item.fields",
-                              "label": {
-                                "pt-BR": "Campos",
-                                "en": "Campos"
-                              },
-                              "props": {
-                                "placeholder": "nome = .titulo",
-                                "help": "Um campo por linha: nome = seletor, ou nome = seletor @atributo."
-                              },
-                              "visible_if": {
-                                "source": "item.action",
-                                "equals": "extract_list"
-                              }
-                            }
-                          ]
-                        },
-                        {
-                          "columns": [
-                            {
-                              "width": 8,
-                              "component": "text",
-                              "source": "item.next_selector",
-                              "label": {
-                                "pt-BR": "Próxima Página",
-                                "en": "Próxima Página"
-                              },
-                              "props": {
-                                "placeholder": "a.proxima"
-                              },
-                              "visible_if": {
-                                "source": "item.action",
-                                "equals": "extract_list"
-                              }
-                            },
-                            {
-                              "width": 4,
-                              "component": "number",
-                              "source": "item.max_pages",
-                              "label": {
-                                "pt-BR": "Páginas",
-                                "en": "Páginas"
-                              },
-                              "props": {
-                                "min": 1,
-                                "max": 50
-                              },
-                              "visible_if": {
-                                "source": "item.action",
-                                "equals": "extract_list"
-                              }
-                            }
-                          ]
-                        },
-                        {
-                          "columns": [
-                            {
-                              "width": 6,
-                              "component": "text",
-                              "source": "item.contains",
-                              "label": {
-                                "pt-BR": "Texto Esperado",
-                                "en": "Texto Esperado"
-                              },
-                              "visible_if": {
-                                "source": "item.action",
-                                "equals": "assert"
-                              }
-                            },
-                            {
-                              "width": 6,
-                              "component": "text",
-                              "source": "item.value",
-                              "label": {
-                                "pt-BR": "Mensagem",
-                                "en": "Mensagem"
-                              },
-                              "props": {
-                                "placeholder": "Login recusado"
-                              },
-                              "visible_if": {
-                                "source": "item.action",
-                                "equals": "assert"
-                              }
-                            }
-                          ]
-                        },
-                        {
-                          "columns": [
-                            {
-                              "width": 4,
-                              "component": "number",
-                              "source": "item.ms",
-                              "label": {
-                                "pt-BR": "Milissegundos",
-                                "en": "Milissegundos"
-                              },
-                              "props": {
-                                "min": 1,
-                                "max": 600000,
-                                "step": 500
-                              },
-                              "visible_if": {
-                                "source": "item.action",
-                                "equals": "wait"
-                              }
-                            },
-                            {
-                              "width": 4,
-                              "component": "number",
-                              "source": "item.amount",
-                              "label": {
-                                "pt-BR": "Pixels",
-                                "en": "Pixels"
-                              },
-                              "props": {
-                                "step": 100
-                              },
-                              "visible_if": {
-                                "source": "item.action",
-                                "equals": "scroll"
-                              }
-                            },
-                            {
-                              "width": 4,
-                              "component": "text",
-                              "source": "item.filename",
-                              "label": {
-                                "pt-BR": "Arquivo",
-                                "en": "Arquivo"
-                              },
-                              "visible_if": {
-                                "source": "item.action",
-                                "in": [
-                                  "screenshot",
-                                  "download"
-                                ]
-                              }
-                            }
-                          ]
-                        },
-                        {
-                          "columns": [
-                            {
-                              "width": 4,
-                              "component": "text",
-                              "source": "item.save_as",
-                              "label": {
-                                "pt-BR": "Guardar Como",
-                                "en": "Guardar Como"
-                              },
-                              "props": {
-                                "placeholder": "produtos"
-                              },
-                              "visible_if": {
-                                "source": "item.action",
-                                "in": [
-                                  "extract_text",
-                                  "extract_attribute",
-                                  "extract_table",
-                                  "extract_list",
-                                  "download"
-                                ]
-                              }
-                            },
-                            {
-                              "width": 2,
-                              "component": "toggle",
-                              "source": "item.multiple",
-                              "label": {
-                                "pt-BR": "Todos",
-                                "en": "Todos"
-                              },
-                              "visible_if": {
-                                "source": "item.action",
-                                "in": [
-                                  "extract_text",
-                                  "extract_attribute"
-                                ]
-                              }
-                            },
-                            {
-                              "width": 3,
-                              "component": "number",
-                              "source": "item.timeout_ms",
-                              "label": {
-                                "pt-BR": "Tempo Limite",
-                                "en": "Tempo Limite"
-                              },
-                              "props": {
-                                "min": 1000,
-                                "max": 120000,
-                                "step": 1000
-                              }
-                            },
-                            {
-                              "width": 3,
-                              "component": "toggle",
-                              "source": "item.optional",
-                              "label": {
-                                "pt-BR": "Opcional",
-                                "en": "Opcional"
-                              }
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    "add_label": "Novo Passo",
-                    "max_items": 100
-                  }
-                }
-              ]
-            },
-            {
-              "columns": [
-                {
-                  "width": 3,
-                  "component": "number",
-                  "source": "artifact.options.timeout_ms",
-                  "label": {
-                    "pt-BR": "Tempo Limite",
-                    "en": "Tempo Limite"
-                  },
-                  "props": {
-                    "min": 1000,
-                    "max": 120000,
-                    "step": 1000
-                  }
-                },
-                {
-                  "width": 3,
-                  "component": "text",
-                  "source": "artifact.options.rows_from",
-                  "label": {
-                    "pt-BR": "Tabela Principal",
-                    "en": "Tabela Principal"
-                  },
-                  "props": {
-                    "placeholder": "produtos"
-                  }
-                },
-                {
-                  "width": 2,
-                  "component": "select",
-                  "source": "artifact.options.viewport",
-                  "label": {
-                    "pt-BR": "Tela",
-                    "en": "Tela"
-                  },
-                  "props": {
-                    "options": [
-                      {
-                        "value": "desktop",
-                        "label": "Computador"
-                      },
-                      {
-                        "value": "mobile",
-                        "label": "Celular"
-                      }
-                    ]
-                  },
-                  "visible_if": {
-                    "source": "artifact.engine",
-                    "equals": "browser"
-                  }
-                },
-                {
-                  "width": 2,
-                  "component": "toggle",
-                  "source": "artifact.options.screenshot_on_error",
-                  "label": {
-                    "pt-BR": "Capturar Erro",
-                    "en": "Capturar Erro"
-                  },
-                  "visible_if": {
-                    "source": "artifact.engine",
-                    "equals": "browser"
-                  }
-                },
-                {
-                  "width": 2,
-                  "component": "toggle",
-                  "source": "artifact.options.load_images",
-                  "label": {
-                    "pt-BR": "Carregar Imagens",
-                    "en": "Carregar Imagens"
-                  },
-                  "props": {
-                    "help": "Imagens, vídeos e fontes deixam a coleta mais lenta; ficam desligados, salvo com Capturar Tela."
-                  },
-                  "visible_if": {
-                    "source": "artifact.engine",
-                    "equals": "browser"
+                    "panel_id": "estudio",
+                    "height": 860
                   }
                 }
               ]
@@ -1221,7 +604,7 @@
                   "width": 12,
                   "component": "markdown",
                   "props": {
-                    "text": "Informe o valor de cada parâmetro declarado na rotina (nome igual ao do parâmetro)."
+                    "text": "Informe o valor de cada parâmetro de entrada (o nome é o mesmo do editor; o exemplo está lá)."
                   }
                 }
               ]
@@ -1276,49 +659,25 @@
             {
               "columns": [
                 {
-                  "width": 3,
-                  "component": "metric",
-                  "source": "execution.result.row_count",
+                  "width": 12,
+                  "component": "table",
+                  "source": "execution.result.values",
                   "label": {
-                    "pt-BR": "Linhas",
-                    "en": "Linhas"
+                    "pt-BR": "Valores",
+                    "en": "Valores"
                   },
                   "props": {
-                    "format": "integer"
-                  }
-                },
-                {
-                  "width": 3,
-                  "component": "metric",
-                  "source": "execution.result.pages_visited",
-                  "label": {
-                    "pt-BR": "Páginas",
-                    "en": "Páginas"
-                  },
-                  "props": {
-                    "format": "integer"
-                  }
-                },
-                {
-                  "width": 3,
-                  "component": "metric",
-                  "source": "execution.result.duration_ms",
-                  "label": {
-                    "pt-BR": "Duração",
-                    "en": "Duração"
-                  },
-                  "props": {
-                    "unit": "ms",
-                    "format": "integer"
-                  }
-                },
-                {
-                  "width": 3,
-                  "component": "markdown",
-                  "source": "execution.result.final_url",
-                  "label": {
-                    "pt-BR": "Página Final",
-                    "en": "Página Final"
+                    "columns": [
+                      {
+                        "key": "name",
+                        "label": "Campo"
+                      },
+                      {
+                        "key": "value",
+                        "label": "Valor"
+                      }
+                    ],
+                    "page_size": 20
                   }
                 }
               ]
@@ -1335,53 +694,6 @@
                   },
                   "props": {
                     "page_size": 20
-                  }
-                }
-              ]
-            },
-            {
-              "columns": [
-                {
-                  "width": 8,
-                  "component": "table",
-                  "source": "execution.result.steps",
-                  "label": {
-                    "pt-BR": "Passos",
-                    "en": "Passos"
-                  },
-                  "props": {
-                    "columns": [
-                      {
-                        "key": "index",
-                        "label": "Nº"
-                      },
-                      {
-                        "key": "title",
-                        "label": "Passo"
-                      },
-                      {
-                        "key": "status",
-                        "label": "Situação"
-                      },
-                      {
-                        "key": "ms",
-                        "label": "Tempo"
-                      },
-                      {
-                        "key": "detail",
-                        "label": "Detalhe"
-                      }
-                    ],
-                    "page_size": 20
-                  }
-                },
-                {
-                  "width": 4,
-                  "component": "timeline",
-                  "source": "execution.events",
-                  "label": {
-                    "pt-BR": "Andamento",
-                    "en": "Andamento"
                   }
                 }
               ]

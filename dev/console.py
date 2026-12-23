@@ -1,22 +1,24 @@
 # -*- coding: utf-8 -*-
 """
-dev/console.py - Local test console: the plugin, a host API and a web page to edit and run routines.
+dev/console.py - Local test console: the plugin, a host API and a web page to manage and run saved routines.
 
 It plays the nexStudio on this machine, the same way the validation does (``nexstudio_skill.testing``): the plugin
-answers MCP over HTTP with tokens signed by a key made for the session, executions report to an in-memory host API,
-and the page calls the plugin tools (validate, inspect, suggest, execute, cancel). Nothing here goes to production.
+answers MCP over HTTP with tokens signed by a key made for the session and executions report to an in-memory host
+API. Routines are saved by ``dev/routines.py`` (list, input parameters, activate, delete, webhook); the page never
+shows their code. Nothing here goes to production.
 
     .venv/bin/python dev/console.py            # http://127.0.0.1:8790
     BROWSER_WS_ENDPOINT=ws://127.0.0.1:3999/ .venv/bin/python dev/console.py   # with the Browser engine
 
 The person's keys typed on the page go to the plugin in ``X-User-Secrets`` and stay in memory only.
 """
+import asyncio
 import base64
 import json
 import os
 import sys
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 import uvicorn
@@ -30,6 +32,7 @@ sys.path.insert(0, str(ROOT))
 
 from app import skill  # noqa: E402
 from dev.chat import chat_turn  # noqa: E402
+from dev.routines import Routines, RoutineStore  # noqa: E402
 from nexstudio_skill.auth import PURPOSE_PANEL  # noqa: E402
 from nexstudio_skill.contract.tools import HEADER_HOST_TOKEN, HEADER_HOST_URL, HEADER_USER_SECRETS  # noqa: E402
 from nexstudio_skill.local_host import LocalHost  # noqa: E402
@@ -38,6 +41,7 @@ from nexstudio_skill.testing import local_harness  # noqa: E402
 HERE = Path(__file__).resolve().parent
 PORT = int(os.environ.get("CONSOLE_PORT", "8790"))
 RUN_TOKEN_TTL = 1800
+DONE = ("succeeded", "failed", "cancelled")
 
 
 class NamedFilesHost(LocalHost):
@@ -63,6 +67,9 @@ class Console:
         self.panel_secrets: Dict[str, str] = {}  # keys of the page, added to panel requests as nexStudio does
         self.domain = skill.manifest.mcp.domain
         self.artifact_type = skill.manifest.artifact_types[0]
+        seeds = json.loads((HERE / "exemplos.json").read_text(encoding="utf-8"))
+        self.store = RoutineStore(HERE / ".rotinas.json", seeds)
+        self.routines = Routines(self.store, self.launch, self.wait, lambda: dict(self.panel_secrets))
 
     @staticmethod
     def _secrets_header(secrets: Optional[Dict[str, str]]) -> Dict[str, str]:
@@ -83,8 +90,8 @@ class Console:
     async def page(self, request: Request) -> Response:
         return FileResponse(HERE / "console.html")
 
-    async def examples(self, request: Request) -> Response:
-        return FileResponse(HERE / "exemplos.json")
+    async def script(self, request: Request) -> Response:
+        return FileResponse(HERE / "console.js", media_type="text/javascript")
 
     async def info(self, request: Request) -> Response:
         browser = bool((os.environ.get("BROWSER_WS_ENDPOINT") or "").strip())
@@ -92,27 +99,30 @@ class Console:
         name = name.get("pt-BR", "") if isinstance(name, dict) else str(name or "")
         return JSONResponse({"name": name, "version": skill.manifest.version, "browser": browser})
 
-    async def tool(self, request: Request) -> Response:
-        body = await request.json()
-        name = str(body.get("name") or "")
-        if not name.startswith(f"{self.domain}_") or name.endswith(("_execute", "_cancel")):
-            return JSONResponse({"ok": False, "message": "ferramenta não permitida nesta tela"}, status_code=400)
-        return JSONResponse(await self._call(name, body.get("arguments") or {},
-                                             self._secrets_header(body.get("secrets"))))
-
-    async def start(self, request: Request) -> Response:
-        body = await request.json()
+    async def launch(self, artifact: Dict[str, Any], values: List[Dict[str, str]], keys: Dict[str, str],
+                     run_version: str) -> Tuple[bool, str]:
+        """Start an execution of ``artifact`` (as nexStudio does); ``(True, execution_id)`` or ``(False, why)``."""
         execution = self.host.create(self.artifact_type.result_schema)
         headers = {HEADER_HOST_URL: self.host_url, HEADER_HOST_TOKEN: self.host.token(execution.id, RUN_TOKEN_TTL),
-                   **self._secrets_header(body.get("secrets"))}
+                   **self._secrets_header(keys)}
         answer = await self._call(f"{self.domain}_execute", {
-            "execution_id": execution.id, "artifact_type": self.artifact_type.type,
-            "artifact": body.get("artifact") or {}, "input": {"params": body.get("params") or []},
-            "run_version": "draft"}, headers)
+            "execution_id": execution.id, "artifact_type": self.artifact_type.type, "artifact": artifact,
+            "input": {"params": values}, "run_version": run_version}, headers)
         if answer.get("ok") is False:
             execution.move("failed")
-            return JSONResponse({"accepted": False, "message": answer.get("message")}, status_code=422)
-        return JSONResponse({"accepted": True, "execution_id": execution.id})
+            return False, str(answer.get("message") or "o plugin recusou a execução")
+        return True, execution.id
+
+    async def wait(self, eid: str) -> Dict[str, Any]:
+        """The finished execution as the webhook answers it: data first, then the whole result."""
+        execution = self.host.executions[eid]
+        while execution.status not in DONE:
+            await asyncio.sleep(0.5)
+        result = execution.result or {}
+        data = {**({result.get("rows_name") or "linhas": result.get("rows")} if result.get("rows") else {}),
+                **(result.get("data") or {})}
+        return {"execution_id": eid, "status": execution.status, "data": data, "result": execution.result,
+                "error": execution.error}
 
     def _execution(self, request: Request) -> Any:
         return self.host.executions.get(request.path_params["eid"])
@@ -137,14 +147,6 @@ class Console:
         kind = "image/png" if name.endswith(".png") else "application/octet-stream"
         disposition = "inline" if kind == "image/png" else f'attachment; filename="{name}"'
         return Response(data, media_type=kind, headers={"Content-Disposition": disposition})
-
-    async def cancel(self, request: Request) -> Response:
-        execution = self._execution(request)
-        if execution is None:
-            return JSONResponse({"message": "execução não encontrada"}, status_code=404)
-        execution.cancel_requested = True
-        await self._call(f"{self.domain}_cancel", {"execution_id": execution.id}, {})
-        return JSONResponse({"ok": True})
 
     async def panel_token(self, request: Request) -> Response:
         """Panel token, as nexStudio hands it to the panel frame (5 minutes, ``purpose=skill_panel``)."""
@@ -184,8 +186,9 @@ class Console:
     async def chat(self, request: Request) -> Response:
         body = await request.json()
         secrets = body.get("secrets") or {}
-        artifact = body.get("artifact") or {}
-        values = [p for p in body.get("params") or [] if isinstance(p, dict)]
+        item = self.store.get(str(body.get("routine_id") or ""))
+        artifact = item["artifact"] if item else {}
+        values = [{"name": p["name"], "value": str(p.get("example") or "")} for p in artifact.get("params") or []]
 
         async def call_tool(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
             if name == "webpilot_studio_open" and args.get("replay_steps", True) and artifact.get("steps"):
@@ -197,10 +200,9 @@ class Console:
 
     def app(self) -> Starlette:
         return Starlette(routes=[
-            Route("/", self.page), Route("/exemplos.json", self.examples), Route("/api/info", self.info),
-            Route("/api/tool", self.tool, methods=["POST"]), Route("/api/run", self.start, methods=["POST"]),
-            Route("/api/run/{eid}", self.status), Route("/api/run/{eid}/cancel", self.cancel, methods=["POST"]),
-            Route("/api/run/{eid}/files/{fid}", self.file),
+            Route("/", self.page), Route("/console.js", self.script), Route("/api/info", self.info),
+            *self.routines.routes(),
+            Route("/api/run/{eid}", self.status), Route("/api/run/{eid}/files/{fid}", self.file),
             Route("/api/panel-token", self.panel_token), Route("/api/panel-keys", self.panel_keys, methods=["POST"]), Route("/api/chat", self.chat, methods=["POST"]),
             Route("/plugin/{path:path}", self.plugin_proxy, methods=["GET", "POST", "OPTIONS"]),
         ])
