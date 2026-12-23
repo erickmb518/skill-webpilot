@@ -51,6 +51,13 @@ class TestProxy:
                 writer.close()
                 return
             self.seen.append("tunnel " + inner.split("\r\n")[0])
+            line = inner.split("\r\n")[0]
+        if " /pular " in line or line.endswith("/pular HTTP/1.1"):  # the "site" redirects to the loopback
+            writer.write(b"HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:8000/interno\r\nContent-Length: 0\r\n"
+                         b"Connection: close\r\n\r\n")
+            await writer.drain()
+            writer.close()
+            return
         writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: "
                      + str(len(SITE)).encode() + b"\r\nConnection: close\r\n\r\n" + SITE)
         await writer.drain()

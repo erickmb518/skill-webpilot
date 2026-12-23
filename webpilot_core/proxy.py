@@ -46,7 +46,7 @@ class Proxy:
 
     def for_browser(self) -> Dict[str, str]:
         """Proxy setting of a browser context."""
-        out = {"server": self.server}
+        out = {"server": self.server, "bypass": "<-loopback>"}  # even localhost goes through the proxy
         if self.username:
             out.update(username=self.username, password=self.password)
         return out

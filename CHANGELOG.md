@@ -1,5 +1,13 @@
 # Histórico de versões — Web Pilot
 
+## 0.4.3 — 2026-12-23
+
+- **Navegação pelo proxy mais rápida:** com proxy, o navegador usa as próprias conexões e o próprio cache, em vez
+  de o filtro buscar cada recurso numa conexão nova. Pelo túnel de teste, o Portal do Consignado abriu em 5,6 s na
+  primeira visita e em 3,3 s nas seguintes (antes, 9,7 s e 7,8 s).
+- Com proxy, até `localhost` passa pelo proxy (`bypass="<-loopback>"`), e quem decide os redirecionamentos é ele.
+  O primeiro endereço de cada pedido continua conferido.
+
 ## 0.4.2 — 2026-12-23
 
 - **Proxy no seu computador, para testes:** `dev/proxy_local.py` (só 127.0.0.1, com senha, recusa destinos

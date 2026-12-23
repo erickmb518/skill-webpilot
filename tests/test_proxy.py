@@ -35,7 +35,8 @@ def test_parse_proxy_and_never_echo_the_password() -> None:
     proxy = parse_proxy("http://ana%40cbr:s%3Anha@proxy.empresa.com.br:3128")
     assert (proxy.host, proxy.port, proxy.username, proxy.password) == ("proxy.empresa.com.br", 3128, "ana@cbr", "s:nha")
     assert proxy.label == "proxy.empresa.com.br:3128" and "s:nha" not in proxy.label
-    assert proxy.for_browser() == {"server": "http://proxy.empresa.com.br:3128", "username": "ana@cbr", "password": "s:nha"}
+    assert proxy.for_browser() == {"server": "http://proxy.empresa.com.br:3128", "bypass": "<-loopback>",
+                                   "username": "ana@cbr", "password": "s:nha"}
     assert proxy.for_http() == "http://ana%40cbr:s%3Anha@proxy.empresa.com.br:3128"
     assert parse_proxy("proxy.empresa.com.br").port == 3128
     for bad in ("socks5://u:segredo@p.com:1080", "http://u:segredo@p.com:99999", "http://u:segredo@p.com/caminho"):
@@ -121,7 +122,24 @@ def test_browser_engine_goes_through_the_proxy() -> None:
 
     with TestProxy(auth=("ana", "certa")) as guarded:
         assert asyncio.run(scenario(_local(guarded.port, "ana", "certa"))) == "Pela Empresa"
-        assert "CONNECT site.test:80 HTTP/1.1" in guarded.seen and "tunnel GET /pagina HTTP/1.1" in guarded.seen
+        assert "GET http://site.test/pagina HTTP/1.1" in guarded.seen  # the browser itself talks to the proxy
         with pytest.raises(PilotError) as err:
             asyncio.run(scenario(_local(guarded.port, "ana", "errada")))
         assert err.value.code == "PROXY_FAILED"
+
+
+@pytest.mark.skipif(not os.environ.get("BROWSER_WS_ENDPOINT"), reason="sem servidor de navegador")
+def test_browser_redirect_to_loopback_goes_to_the_proxy_never_direct() -> None:
+    async def scenario(proxy: Proxy) -> None:
+        engine = BrowserEngine(proxy=proxy)
+        await engine.open()
+        try:
+            await engine.goto("http://site.test/pular", 10000)
+        except PilotError:
+            pass
+        finally:
+            await engine.close()
+
+    with TestProxy() as plain:
+        asyncio.run(scenario(_local(plain.port)))
+        assert any("127.0.0.1:8000" in line for line in plain.seen), plain.seen  # the proxy decides, not the server

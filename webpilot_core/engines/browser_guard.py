@@ -9,6 +9,11 @@ hands the response to the page; the browser's next hop is a new request that com
 WebSockets get the same check (``route_web_socket``). Images, media and fonts are not loaded unless the routine asks
 (faster pages, less traffic); a screenshot step turns them on.
 
+With the company proxy the final name lookup and connection are the proxy's, so after the first-URL check the
+request goes on with ``route.continue_()``: the browser keeps its own pooled connections (one new connection per
+resource through a distant proxy costs about a second each). Redirects then go through the proxy too, loopback
+included (``bypass="<-loopback>"`` in ``Proxy.for_browser``), and the proxy must refuse internal destinations.
+
 The address check runs where the plugin is; the browser resolves names again on its own side. A network rule on the
 browser server that forbids internal destinations is still required to close DNS rebinding (asked to the operator).
 """
@@ -34,8 +39,9 @@ def _as_http(url: str) -> str:
 class BrowserGuard:
     """Decides, per run, which requests of the page may leave and counts what was cut."""
 
-    def __init__(self, load_media: bool) -> None:
+    def __init__(self, load_media: bool, via_proxy: bool = False) -> None:
         self.load_media = load_media
+        self.via_proxy = via_proxy
         self.blocked = 0
         self.skipped_media = 0
         self.failure = ""  # last network failure of a fetch (a proxy that is down shows here)
@@ -79,6 +85,9 @@ class BrowserGuard:
         if not await self.allowed(url):
             self.blocked += 1
             await route.abort("blockedbyclient")
+            return
+        if self.via_proxy:  # the proxy connects and refuses internal hops; the browser reuses its connections
+            await route.continue_()
             return
         try:
             response = await route.fetch(max_redirects=0, timeout=FETCH_TIMEOUT_MS)

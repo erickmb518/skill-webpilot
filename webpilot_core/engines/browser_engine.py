@@ -52,7 +52,7 @@ class BrowserEngine:
         self.url = ""
         self.pages_visited = 0
         self.notes: List[str] = []
-        self.guard = BrowserGuard(load_media)
+        self.guard = BrowserGuard(load_media, via_proxy=proxy is not None)
         self._viewport = DEFAULT_VIEWPORTS.get(viewport, DEFAULT_VIEWPORTS["desktop"])
         self._context: Any = None
         self._page: Any = None
@@ -107,8 +107,10 @@ class BrowserEngine:
         try:
             response = await self._page.goto(url, timeout=timeout_ms, wait_until="domcontentloaded")
         except Exception as exc:  # noqa: BLE001 - timeouts and network errors of the page
-            if self.proxy is not None and self.guard.failure:
-                raise proxy_failure(self.proxy, self.guard.failure) from None
+            text = str(exc)
+            if self.proxy is not None and (self.guard.failure or "ERR_PROXY" in text or "ERR_TUNNEL" in text):
+                reason = self.guard.failure or next((w for w in text.split() if w.startswith("net::ERR_")), "")
+                raise proxy_failure(self.proxy, reason or "sem resposta") from None
             raise PilotError("SITE_UNREACHABLE", f"A página '{url[:200]}' não abriu.",
                              f"O navegador não conseguiu carregar a página ({type(exc).__name__}).",
                              "Confira o endereço e aumente o tempo limite nas opções, se o site for lento.") from None

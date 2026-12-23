@@ -115,6 +115,8 @@ campo próprio.
 - Se o proxy falhar, a execução para com o erro `PROXY_FAILED`. O Web Pilot não tenta o acesso direto.
 - O navegador abre túnel (`CONNECT`) para todo site, inclusive os `http://`. Proxies corporativos costumam liberar
   túnel só para a porta 443; um site `http://` pode precisar de liberação no proxy.
+- Com proxy, o navegador usa as próprias conexões e o cache (sem buscar cada recurso à parte), e até `localhost`
+  passa pelo proxy. Os redirecionamentos são decididos pelo proxy.
 - Os destinos continuam conferidos, mas pelo proxy quem resolve o nome no fim é ele. O proxy da empresa deve recusar
   destinos internos do lado dele.
 - É roteamento por uma rede que a empresa controla, não um jeito de passar por proteções de sites: não há rodízio de
