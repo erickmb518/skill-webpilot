@@ -196,7 +196,7 @@ def secret(name, pt, en, dpt, den, url=None):
     return item
 
 manifest = {
-    "contract_version": "1.4", "id": "web-pilot", "version": "0.3.4",
+    "contract_version": "1.4", "id": "web-pilot", "version": "0.3.5",
     "name": L("Web Pilot"),
     "description": L("Rotinas de navegação e coleta de dados em sites: abrir páginas, preencher, clicar e extrair textos, tabelas e listas.",
                      "Web navigation and data collection routines: open pages, fill, click and extract texts, tables and lists."),

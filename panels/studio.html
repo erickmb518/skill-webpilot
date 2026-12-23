@@ -154,7 +154,7 @@
   function fail(body) { say([body.what || body.message, body.why && "Por quê: " + body.why, body.fix && "Como corrigir: " + body.fix].filter(Boolean).join(" "), false); }
 
   async function api(path, body) {
-    const res = await fetch("studio/" + path, {method: body === undefined ? "GET" : "POST",
+    const res = await fetch("studio/" + path, {method: body === undefined ? "GET" : "POST", signal: AbortSignal.timeout(15000),
       headers: {"Authorization": "Bearer " + token, "Content-Type": "application/json"},
       body: body === undefined ? undefined : JSON.stringify(body)});
     if (path === "frame") return res;
@@ -196,14 +196,19 @@
   };
 
   let pageY = 0, pageH = 0, pageUrl = "", map = null, mapBusy = false, mapAt = 0;
-  function shift() {
+  let inflightAt = 0, edge = {top: "#fff", bottom: "#fff"};
+  function shift() {  // a guess that is not confirmed soon is dropped: the real frame always wins
     const now = performance.now();
-    awaiting = awaiting.filter((a) => now - a.t < 900);  // no new frame came: stop guessing
-    return unsent + inflight + awaiting.reduce((sum, a) => sum + a.amount, 0);
+    awaiting = awaiting.filter((a) => now - a.t < 900);
+    const flying = inflight && now - inflightAt < 1500 ? inflight : 0;
+    return unsent + flying + awaiting.reduce((sum, a) => sum + a.amount, 0);
   }
+  function mapCovers(y) { return !!map && map.url === pageUrl && map.h >= y + vh - 4; }
   function target() {  // where the page will be once the scrolls arrive, never past its top or bottom
     const max = Math.max(0, (pageH || vh) - vh);
-    return Math.min(max, Math.max(0, pageY + shift()));
+    let y = Math.min(max, Math.max(0, pageY + shift()));
+    if (!mapCovers(y)) y = Math.min(pageY + vh * 0.5, Math.max(pageY - vh * 0.5, y));  // keep half of the real frame in view
+    return Math.round(y);
   }
   function paint() {
     if (!lastBmp) return;
@@ -211,18 +216,27 @@
     if (c.width !== lastBmp.width || c.height !== lastBmp.height) { c.width = lastBmp.width; c.height = lastBmp.height; }
     const k = c.width / vw, y = target();
     if (y === pageY) { ctx.drawImage(lastBmp, 0, 0); return; }
-    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
-    if (map && map.url === pageUrl) {  // the part the scroll reveals, from the small picture of the whole page
+    ctx.fillStyle = y > pageY ? edge.bottom : edge.top; ctx.fillRect(0, 0, c.width, c.height);
+    if (mapCovers(y)) {  // the part the scroll reveals, from the small picture of the whole page
       const mk = map.bmp.width / map.w;
       ctx.drawImage(map.bmp, 0, y * mk, map.bmp.width, vh * mk, 0, 0, c.width, c.height);
     }
     ctx.drawImage(lastBmp, 0, Math.round((pageY - y) * k));
   }
+  function edges(bmp) {  // page colour at the top and bottom of the frame, for the area a guess reveals without the map
+    try {
+      const probe = new OffscreenCanvas(1, 2), ctx = probe.getContext("2d");
+      ctx.drawImage(bmp, 0, 0, bmp.width, 2, 0, 0, 1, 1);
+      ctx.drawImage(bmp, 0, bmp.height - 2, bmp.width, 2, 0, 1, 1, 1);
+      const d = ctx.getImageData(0, 0, 1, 2).data;
+      return {top: `rgb(${d[0]},${d[1]},${d[2]})`, bottom: `rgb(${d[4]},${d[5]},${d[6]})`};
+    } catch (e) { return {top: "#fff", bottom: "#fff"}; }
+  }
   async function draw(bytes, number, meta) {
     try {
       const bmp = await createImageBitmap(new Blob([bytes], {type: "image/jpeg"}));
       if (lastBmp) lastBmp.close();
-      lastBmp = bmp; pageY = meta.y || 0; pageH = meta.h || pageH;
+      lastBmp = bmp; pageY = meta.y || 0; pageH = meta.h || pageH; edge = edges(bmp);
       if (meta.vw) { vw = meta.vw; vh = meta.vh; }
       if (meta.url && meta.url !== pageUrl) { pageUrl = meta.url; awaiting = []; }
       awaiting = awaiting.filter((a) => number <= a.seq); paint(); loadMap();
@@ -234,7 +248,7 @@
     mapBusy = true; mapAt = performance.now();
     try {
       await sleep(400);  // let the page settle after loading
-      const res = await fetch("studio/map", {headers: {"Authorization": "Bearer " + token}});
+      const res = await fetch("studio/map", {headers: {"Authorization": "Bearer " + token}, signal: AbortSignal.timeout(10000)});
       if (res.ok) {
         const buf = new Uint8Array(await res.arrayBuffer());
         const n = ((buf[0] << 24) | (buf[1] << 16) | (buf[2] << 8) | buf[3]) >>> 0;
@@ -251,7 +265,8 @@
       if ($("live").hidden || !token || document.hidden) { await sleep(300); continue; }
       try {
         streamAbort = new AbortController();
-        const res = await fetch("studio/live?after=" + seq, {headers: {"Authorization": "Bearer " + token}, signal: streamAbort.signal});
+        const res = await fetch("studio/live?after=" + seq, {headers: {"Authorization": "Bearer " + token},
+          signal: AbortSignal.any([streamAbort.signal, AbortSignal.timeout(25000)])});  // a stalled request never freezes the screen
         if (res.status === 422) { seq = -1; show(false); await sleep(1000); continue; }
         if (!res.ok) throw new Error("sem tela");
         const buf = new Uint8Array(await res.arrayBuffer());
@@ -261,6 +276,7 @@
         if (number !== seq && buf.length > 12 + n) { seq = number; await draw(buf.slice(12 + n), number, meta); }
       } catch (e) {
         if (e && e.name === "AbortError") { seq = -1; continue; }
+        if (e && e.name === "TimeoutError") continue;
         await sleep(700);
       }
     }
@@ -311,7 +327,7 @@
     if (wheelSending || !unsent) return;
     wheelSending = true;
     enqueue(async () => {
-      const amount = Math.round(unsent); unsent = 0; inflight = amount;
+      const amount = Math.round(unsent); unsent = 0; inflight = amount; inflightAt = performance.now();
       try {
         const out = await api("act", {action: "scroll", amount, record: $("record").checked});
         if (!(seq > out.seq)) awaiting.push({amount, seq: out.seq, t: performance.now()});  // else the frame already shows it

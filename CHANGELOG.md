@@ -1,5 +1,12 @@
 # Histórico de versões — Web Pilot
 
+## 0.3.5 — 2026-12-23
+
+- **Tela nunca toda branca:** a rolagem prevista que não se confirma em 1,5 s é descartada, todo pedido do painel tem
+  prazo (um pedido parado no caminho não congela mais a tela), e sem mapa da página a previsão deixa sempre metade da
+  imagem real à vista, com a cor da borda da página no resto em vez de branco.
+- **Mapa sem página em branco:** o mapa espera a página terminar de carregar, fora da trava, então os cliques não esperam.
+
 ## 0.3.4 — 2026-12-23
 
 - **Painel sem barra de rolagem:** a moldura do Estúdio passa a ter a altura do que está na tela (tela do navegador,

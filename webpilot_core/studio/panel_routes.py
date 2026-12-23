@@ -130,6 +130,10 @@ def register(skill: Any) -> None:
             session = await store.get(key_of(ctx))
             if session.cast is None:
                 raise not_open()
+            try:  # a map taken while the page loads would be blank; wait outside the lock so clicks are not held
+                await session.page.wait_for_load_state("load", timeout=8000)
+            except Exception:  # noqa: BLE001 - slow page: take what is there
+                pass
             async with session.lock:
                 meta, data = await session.cast.page_map()
         except PilotError as exc:
