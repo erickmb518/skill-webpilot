@@ -1,0 +1,879 @@
+{
+  "$defs": {
+    "AcceptanceExpect": {
+      "additionalProperties": false,
+      "description": "What an acceptance scenario must produce.",
+      "properties": {
+        "error_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error Code"
+        },
+        "event_types": {
+          "items": {
+            "enum": [
+              "step_started",
+              "step_finished",
+              "message",
+              "tool_call",
+              "file_created",
+              "cost"
+            ],
+            "type": "string"
+          },
+          "title": "Event Types",
+          "type": "array"
+        },
+        "result_contains": {
+          "additionalProperties": true,
+          "title": "Result Contains",
+          "type": "object"
+        },
+        "status": {
+          "enum": [
+            "succeeded",
+            "failed",
+            "cancelled"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "AcceptanceExpect",
+      "type": "object"
+    },
+    "AcceptanceScenario": {
+      "additionalProperties": false,
+      "description": "A run the installer performs to prove the plugin does what it promises.",
+      "properties": {
+        "artifact": {
+          "additionalProperties": true,
+          "title": "Artifact",
+          "type": "object"
+        },
+        "artifact_type": {
+          "title": "Artifact Type",
+          "type": "string"
+        },
+        "cancel_after_seconds": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 60,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cancel After Seconds"
+        },
+        "expect": {
+          "$ref": "#/$defs/AcceptanceExpect"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z0-9-]{1,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "input": {
+          "additionalProperties": true,
+          "title": "Input",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "artifact_type",
+        "artifact",
+        "expect"
+      ],
+      "title": "AcceptanceScenario",
+      "type": "object"
+    },
+    "ArtifactType": {
+      "additionalProperties": false,
+      "description": "A kind of artifact the plugin builds (a reader, a campaign, a robot...).",
+      "properties": {
+        "execution": {
+          "$ref": "#/$defs/ExecutionLimits"
+        },
+        "input_schema": {
+          "additionalProperties": true,
+          "title": "Input Schema",
+          "type": "object"
+        },
+        "label": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Label",
+          "type": "object"
+        },
+        "list_fields": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6,
+          "title": "List Fields",
+          "type": "array"
+        },
+        "node_test_tool": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Own read/draft tool that runs one node: {node, trigger?}.",
+          "title": "Node Test Tool"
+        },
+        "node_types": {
+          "description": "Kinds of node of the 'flow' diagram (contract 1.2).",
+          "items": {
+            "$ref": "#/$defs/NodeType"
+          },
+          "maxItems": 40,
+          "title": "Node Types",
+          "type": "array"
+        },
+        "result_schema": {
+          "additionalProperties": true,
+          "title": "Result Schema",
+          "type": "object"
+        },
+        "schema": {
+          "additionalProperties": true,
+          "description": "JSON Schema of the artifact (closed object).",
+          "title": "Schema",
+          "type": "object"
+        },
+        "screens": {
+          "$ref": "#/$defs/Screens"
+        },
+        "trigger_tool": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Contract 1.3. Own read tool that says which Hub events start a published artifact: {artifact_type, artifact} -> {triggers: [{system, topic}]}. nexStudio subscribes and runs the published content with input {event} when one arrives.",
+          "title": "Trigger Tool"
+        },
+        "type": {
+          "pattern": "^[a-z][a-z0-9_]{1,31}$",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "label",
+        "schema",
+        "screens"
+      ],
+      "title": "ArtifactType",
+      "type": "object"
+    },
+    "Column": {
+      "additionalProperties": false,
+      "description": "One cell of a row: a component, or nested rows.",
+      "properties": {
+        "component": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Component"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "props": {
+          "additionalProperties": true,
+          "title": "Props",
+          "type": "object"
+        },
+        "rows": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Row"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rows"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        },
+        "visible_if": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VisibleIf"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "width": {
+          "description": "Width in twelfths of the row.",
+          "maximum": 12,
+          "minimum": 1,
+          "title": "Width",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "width"
+      ],
+      "title": "Column",
+      "type": "object"
+    },
+    "CustomPanel": {
+      "additionalProperties": false,
+      "description": "A plugin-served panel, drawn isolated inside a grid cell. Needs a justification.",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9-]{1,31}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "justification": {
+          "maxLength": 500,
+          "minLength": 20,
+          "title": "Justification",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "path",
+        "justification"
+      ],
+      "title": "CustomPanel",
+      "type": "object"
+    },
+    "Docs": {
+      "additionalProperties": false,
+      "description": "Documentation the plugin must serve, as paths relative to its base address.",
+      "properties": {
+        "changelog": {
+          "title": "Changelog",
+          "type": "string"
+        },
+        "coach_guide": {
+          "title": "Coach Guide",
+          "type": "string"
+        },
+        "errors": {
+          "title": "Errors",
+          "type": "string"
+        },
+        "mcp_manual": {
+          "title": "Mcp Manual",
+          "type": "string"
+        },
+        "overview": {
+          "title": "Overview",
+          "type": "string"
+        }
+      },
+      "required": [
+        "overview",
+        "mcp_manual",
+        "coach_guide",
+        "errors",
+        "changelog"
+      ],
+      "title": "Docs",
+      "type": "object"
+    },
+    "DynamicOutputs": {
+      "additionalProperties": false,
+      "description": "One more output per item of a list of the node (a ``switch`` case): the port name is the item's ``key``.",
+      "properties": {
+        "key": {
+          "pattern": "^[A-Za-z0-9_]{1,32}$",
+          "title": "Key",
+          "type": "string"
+        },
+        "source": {
+          "pattern": "^node\\.config\\.[A-Za-z0-9_.]+$",
+          "title": "Source",
+          "type": "string"
+        },
+        "when": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only when {source, equals} holds (optional).",
+          "title": "When"
+        }
+      },
+      "required": [
+        "source",
+        "key"
+      ],
+      "title": "DynamicOutputs",
+      "type": "object"
+    },
+    "ExecutionLimits": {
+      "additionalProperties": false,
+      "description": "How long a run may take and how often the plugin proves it is alive.",
+      "properties": {
+        "cancellable": {
+          "default": true,
+          "title": "Cancellable",
+          "type": "boolean"
+        },
+        "heartbeat_seconds": {
+          "default": 30,
+          "maximum": 300,
+          "minimum": 5,
+          "title": "Heartbeat Seconds",
+          "type": "integer"
+        },
+        "max_duration_seconds": {
+          "default": 600,
+          "maximum": 3600,
+          "minimum": 1,
+          "title": "Max Duration Seconds",
+          "type": "integer"
+        }
+      },
+      "title": "ExecutionLimits",
+      "type": "object"
+    },
+    "Layout": {
+      "additionalProperties": false,
+      "description": "A whole screen.",
+      "properties": {
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/Row"
+          },
+          "title": "Rows",
+          "type": "array"
+        }
+      },
+      "title": "Layout",
+      "type": "object"
+    },
+    "McpInfo": {
+      "additionalProperties": false,
+      "description": "Where the plugin MCP server lives and the prefix of its tools.",
+      "properties": {
+        "domain": {
+          "description": "Tool prefix: '<domain>_<action>'.",
+          "pattern": "^[a-z][a-z0-9]{2,15}$",
+          "title": "Domain",
+          "type": "string"
+        },
+        "path": {
+          "default": "/mcp",
+          "pattern": "^/[A-Za-z0-9/_-]*$",
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "domain"
+      ],
+      "title": "McpInfo",
+      "type": "object"
+    },
+    "NodeType": {
+      "additionalProperties": false,
+      "description": "A kind of node of the ``flow`` diagram. The node is stored as ``{id, type, label?, position?, config}``; ``form``\nedits it (sources under ``node.``) and ``config_schema`` describes ``config`` (defaults fill a new node).",
+      "properties": {
+        "category": {
+          "enum": [
+            "trigger",
+            "logic",
+            "action",
+            "code"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "config_schema": {
+          "additionalProperties": true,
+          "title": "Config Schema",
+          "type": "object"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "dynamic_outputs": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DynamicOutputs"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "form": {
+          "$ref": "#/$defs/Layout"
+        },
+        "icon": {
+          "description": "Lucide icon name, e.g. 'git-branch'.",
+          "pattern": "^[a-z0-9-]{2,40}$",
+          "title": "Icon",
+          "type": "string"
+        },
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 4,
+          "title": "Inputs",
+          "type": "array"
+        },
+        "label": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Label",
+          "type": "object"
+        },
+        "max_instances": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Instances"
+        },
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "maxItems": 20,
+          "title": "Outputs",
+          "type": "array"
+        },
+        "outputs_when": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OutputsWhen"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "type": {
+          "pattern": "^[a-z][a-z0-9_]{1,31}$",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "label",
+        "icon",
+        "category"
+      ],
+      "title": "NodeType",
+      "type": "object"
+    },
+    "OutputsWhen": {
+      "additionalProperties": false,
+      "description": "Outputs that depend on a field of the node: ``source`` (``node.config.*``) value -> ports. Other values keep\nthe static ``outputs``.",
+      "properties": {
+        "cases": {
+          "additionalProperties": {
+            "items": {
+              "$ref": "#/$defs/Port"
+            },
+            "type": "array"
+          },
+          "maxProperties": 20,
+          "minProperties": 1,
+          "title": "Cases",
+          "type": "object"
+        },
+        "source": {
+          "pattern": "^node\\.config\\.[A-Za-z0-9_.]+$",
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "cases"
+      ],
+      "title": "OutputsWhen",
+      "type": "object"
+    },
+    "Port": {
+      "additionalProperties": false,
+      "description": "An input or output of a node of the diagram. ``max_edges`` limits how many links it takes (none: no limit).",
+      "properties": {
+        "label": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "max_edges": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Edges"
+        },
+        "name": {
+          "pattern": "^[a-z][a-z0-9_]{0,31}$",
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "Port",
+      "type": "object"
+    },
+    "Publisher": {
+      "additionalProperties": false,
+      "description": "Who builds and supports the plugin.",
+      "properties": {
+        "contact": {
+          "maxLength": 200,
+          "minLength": 3,
+          "title": "Contact",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "contact"
+      ],
+      "title": "Publisher",
+      "type": "object"
+    },
+    "Row": {
+      "additionalProperties": false,
+      "description": "A horizontal line of the grid.",
+      "properties": {
+        "columns": {
+          "items": {
+            "$ref": "#/$defs/Column"
+          },
+          "maxItems": 12,
+          "minItems": 1,
+          "title": "Columns",
+          "type": "array"
+        }
+      },
+      "required": [
+        "columns"
+      ],
+      "title": "Row",
+      "type": "object"
+    },
+    "Screens": {
+      "additionalProperties": false,
+      "description": "Declarative screens of an artifact type.",
+      "properties": {
+        "editor": {
+          "$ref": "#/$defs/Layout"
+        },
+        "result": {
+          "$ref": "#/$defs/Layout"
+        },
+        "test_input": {
+          "$ref": "#/$defs/Layout"
+        }
+      },
+      "required": [
+        "editor"
+      ],
+      "title": "Screens",
+      "type": "object"
+    },
+    "VisibleIf": {
+      "additionalProperties": false,
+      "description": "Show the column only when ``source`` passes one comparison: ``equals`` (the default), ``in`` (one of a list) or\n``not_empty``.",
+      "properties": {
+        "equals": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Equals"
+        },
+        "in": {
+          "anyOf": [
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "maxItems": 50,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "In"
+        },
+        "not_empty": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Not Empty"
+        },
+        "source": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "title": "VisibleIf",
+      "type": "object"
+    }
+  },
+  "$id": "https://nexstudio/skills/contract/1.3/manifest.schema.json",
+  "additionalProperties": false,
+  "description": "The whole manifest.",
+  "properties": {
+    "acceptance": {
+      "items": {
+        "$ref": "#/$defs/AcceptanceScenario"
+      },
+      "maxItems": 50,
+      "minItems": 1,
+      "title": "Acceptance",
+      "type": "array"
+    },
+    "artifact_types": {
+      "items": {
+        "$ref": "#/$defs/ArtifactType"
+      },
+      "maxItems": 20,
+      "minItems": 1,
+      "title": "Artifact Types",
+      "type": "array"
+    },
+    "contract_version": {
+      "title": "Contract Version",
+      "type": "string"
+    },
+    "custom_panels": {
+      "items": {
+        "$ref": "#/$defs/CustomPanel"
+      },
+      "maxItems": 10,
+      "title": "Custom Panels",
+      "type": "array"
+    },
+    "description": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Description",
+      "type": "object"
+    },
+    "docs": {
+      "$ref": "#/$defs/Docs"
+    },
+    "icon": {
+      "description": "PrimeIcons name, e.g. 'pi-file'.",
+      "pattern": "^pi-[a-z0-9-]+$",
+      "title": "Icon",
+      "type": "string"
+    },
+    "id": {
+      "pattern": "^[a-z][a-z0-9-]{2,31}$",
+      "title": "Id",
+      "type": "string"
+    },
+    "mcp": {
+      "$ref": "#/$defs/McpInfo"
+    },
+    "name": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Name",
+      "type": "object"
+    },
+    "publisher": {
+      "$ref": "#/$defs/Publisher"
+    },
+    "version": {
+      "pattern": "^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?$",
+      "title": "Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "contract_version",
+    "id",
+    "version",
+    "name",
+    "description",
+    "icon",
+    "publisher",
+    "mcp",
+    "artifact_types",
+    "docs",
+    "acceptance"
+  ],
+  "title": "Manifest",
+  "type": "object"
+}

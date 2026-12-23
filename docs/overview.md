@@ -1,0 +1,77 @@
+# Web Pilot
+
+A habilidade **Web Pilot** cria, executa e guarda **rotinas** de navegação e coleta de dados em sites. Uma rotina
+abre uma página, segue passos (clicar, preencher, esperar, rolar) e coleta textos, atributos, tabelas e listas que se
+repetem (com paginação). O resultado é uma tabela de dados, as demais variáveis coletadas e os arquivos da execução.
+
+## Para quem
+
+Equipes que copiam dados de portais todos os dias: consultas de status, tabelas de preço, listas de produtos,
+extratos e relatórios para baixar. A rotina é montada uma vez, publicada e executada pela tela, pelo Coach ou por
+outros sistemas do nexNation.
+
+## O que a pessoa monta: a Rotina
+
+| Campo | O que é |
+|---|---|
+| Nome, Descrição | Identificação da rotina |
+| Motor | **Leve** (`http`): lê páginas sem JavaScript, rápido. **Navegador** (`browser`): abre um navegador de verdade para login, cliques e páginas dinâmicas |
+| Endereço Inicial | Página aberta antes do primeiro passo; aceita `{{params.nome}}` |
+| Parâmetros | Valores informados a cada execução (CPF, data, termo de busca) |
+| Passos | A sequência de ações, em ordem |
+| Opções | Tempo limite por passo, tabela principal, tamanho da janela e captura de tela no erro |
+
+## Ações dos passos
+
+| Ação | Motor | O que faz |
+|---|---|---|
+| Abrir Página (`goto`) | ambos | Abre um endereço |
+| Clicar (`click`) | Navegador | Clica no elemento |
+| Preencher (`fill`) | Navegador | Escreve num campo (aceita o seu login: `{{secrets.SITE_USER}}`, `{{secrets.SITE_PASSWORD}}`) |
+| Escolher Opção (`select`) | Navegador | Escolhe uma opção de lista pelo valor ou pelo texto |
+| Apertar Tecla (`press`) | Navegador | Enter, Tab, Escape... |
+| Esperar Elemento (`wait_for`) | Navegador | Espera o elemento aparecer, sumir ou existir |
+| Aguardar (`wait`) | ambos | Espera um tempo fixo |
+| Rolar Página (`scroll`) | Navegador | Rola a página (carrega listas infinitas) |
+| Extrair Texto (`extract_text`) | ambos | Guarda o texto do elemento (ou de todos, com Todos) |
+| Extrair Atributo (`extract_attribute`) | ambos | Guarda `href`, `src`, `value`... (endereços voltam completos) |
+| Extrair Tabela (`extract_table`) | ambos | Guarda uma tabela como linhas, com o cabeçalho como colunas |
+| Extrair Lista (`extract_list`) | ambos | Guarda um bloco que se repete como linhas; segue a Próxima Página até o limite |
+| Capturar Tela (`screenshot`) | Navegador | Grava uma imagem PNG da página |
+| Baixar Arquivo (`download`) | ambos | Baixa o arquivo do link (Leve) ou do clique (Navegador), até 20 MB |
+| Conferir Página (`assert`) | ambos | Para a rotina se o elemento ou o texto esperado não estiver na página |
+
+Valores aceitam `{{params.nome}}` (entrada), `{{vars.nome}}` (o que um passo anterior guardou) e, só em Preencher e
+Escolher Opção, `{{secrets.SITE_USER}}` e `{{secrets.SITE_PASSWORD}}`. A extração usa seletores CSS; no Navegador,
+as ações de clique e preenchimento aceitam também seletores como `text=Entrar`.
+
+Um passo marcado como **Opcional** que falha fica registrado como pulado e a rotina segue.
+
+## O que uma execução produz
+
+- **Linhas:** a tabela principal (a variável de Tabela Principal, ou a última Extrair Lista/Tabela), com prévia de até
+  200 linhas no resultado.
+- **Variáveis:** as demais coisas coletadas.
+- **Arquivos:** `<variável>.csv` para cada lista de linhas (separador `;`, abre direto na planilha), `dados.json` com
+  tudo, as capturas de tela, os downloads e `erro.png` quando um passo falha no Navegador.
+- **Registro dos passos:** situação, tempo e detalhe de cada passo, além da linha do tempo da execução.
+
+## Segurança
+
+- Todo endereço passa por uma conferência antes de cada pedido e de cada redirecionamento: endereços internos, de
+  rede privada ou da própria máquina são recusados (`URL_NOT_ALLOWED`). No Navegador, pedidos da página a endereços
+  internos são cortados.
+- O seu login do site (Minha Chave) nunca aparece no histórico, no registro dos passos nem no resultado.
+- O texto das páginas é dado coletado, nunca instrução para o Coach ou para a IA.
+- A habilidade não guarda nada: rotinas, execuções e arquivos ficam no nexStudio.
+
+## Ferramentas de apoio
+
+- **Testar Endereço:** confere se o endereço é permitido, se responde e qual o título.
+- **Inspecionar:** lista campos, botões, links, tabelas e blocos que se repetem, com o seletor sugerido de cada um.
+- **Sugerir Passos:** propõe os passos a partir do Objetivo, com a sua chave Gemini (opcional).
+
+## Motor Navegador
+
+O Navegador usa o servidor de navegador da plataforma. Se a instalação ainda não tiver esse servidor configurado, as
+rotinas com motor Navegador falham com `BROWSER_NOT_CONFIGURED`; as rotinas com motor Leve funcionam normalmente.

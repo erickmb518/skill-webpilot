@@ -1,0 +1,138 @@
+# Catálogo de Erros — Web Pilot
+
+Toda falha segue o formato estruturado do nexStudio (`code`, `what`, `why`, `fix`). Quando um passo falha, a mensagem
+começa com o número e o nome do passo.
+
+## Erros de execução
+
+## URL_NOT_ALLOWED
+O endereço é interno, de rede privada, da própria máquina, tem usuário e senha embutidos ou não é http/https.
+Como corrigir: use um endereço público da internet (`https://...`).
+
+## SITE_UNREACHABLE
+O site não foi encontrado, não respondeu, respondeu com erro (4xx/5xx) ou redirecionou demais.
+Como corrigir: confira o endereço no navegador e se o site está no ar; aumente o Tempo Limite se o site for lento.
+
+## CONTENT_TOO_LARGE
+A página (acima de 3 MB é cortada), a página de teste `data:` (512 KB) ou o arquivo baixado (20 MB) passou do limite.
+Como corrigir: use uma página menor, divida a coleta em páginas ou filtre a exportação no site.
+
+## NOT_A_PAGE
+Abrir Página recebeu um arquivo (PDF, planilha, imagem) em vez de uma página.
+Como corrigir: para guardar arquivos use Baixar Arquivo a partir do link.
+
+## NO_PAGE_OPEN
+Um passo de extração rodou antes de alguma página ser aberta.
+Como corrigir: preencha o Endereço Inicial ou ponha um passo Abrir Página antes.
+
+## SELECTOR_NOT_FOUND
+O seletor do passo não encontrou nenhum elemento na página aberta (ou o elemento não pôde ser usado a tempo).
+Como corrigir: use Inspecionar para ver os seletores, confira o seletor ou acrescente Esperar Elemento antes do passo.
+
+## INVALID_SELECTOR
+O seletor não é um seletor CSS válido.
+Como corrigir: use um seletor CSS como `div.produto`, `#preco` ou `table.lista`.
+
+## ATTRIBUTE_NOT_FOUND
+O elemento existe, mas não tem o atributo pedido em Extrair Atributo.
+Como corrigir: confira o nome do atributo com Inspecionar (`href` em links, `src` em imagens, `value` em campos).
+
+## ASSERTION_FAILED
+Conferir Página não achou o elemento ou o texto esperado: login recusado, busca sem resultado ou o site mudou.
+Como corrigir: abra a página no navegador e confira; ajuste o passo Conferir Página se o site mudou.
+
+## PARAM_REQUIRED
+A execução chegou sem o valor de um parâmetro obrigatório.
+Como corrigir: informe o parâmetro na entrada da execução, com o mesmo nome declarado na rotina.
+
+## UNKNOWN_VARIABLE
+Um passo usa `{{vars.nome}}` antes de algum passo guardar essa variável.
+Como corrigir: ponha antes o passo de extração com Guardar Como igual ao nome usado.
+
+## SECRET_MISSING
+A rotina usa o seu login do site (`{{secrets.SITE_USER}}` ou `{{secrets.SITE_PASSWORD}}`) e ele não foi cadastrado.
+Como corrigir: cadastre o usuário e a senha do site no botão Minha Chave da habilidade.
+
+## INVALID_ROUTINE
+A rotina não passou na validação (o primeiro problema vem na mensagem) ou não tem passos.
+Como corrigir: abra a rotina no editor, corrija os campos apontados e salve de novo.
+
+## STEP_NEEDS_BROWSER
+O passo (clicar, preencher, capturar tela...) só funciona com o motor Navegador.
+Como corrigir: troque o Motor da rotina para Navegador ou remova o passo.
+
+## UNKNOWN_ACTION
+O passo traz uma ação fora do catálogo.
+Como corrigir: escolha uma das ações da lista do editor.
+
+## BROWSER_NOT_CONFIGURED
+O motor Navegador não está disponível: o servidor de navegador da habilidade não foi configurado nesta instalação.
+Como corrigir: use o motor Leve para páginas sem login, ou peça ao administrador para configurar o servidor de navegador.
+
+## BROWSER_UNAVAILABLE
+O servidor de navegador não aceitou a conexão ou não respondeu.
+Como corrigir: tente de novo em instantes; se persistir, avise o administrador da habilidade.
+
+## UNEXPECTED_ERROR
+A execução parou com um erro que o plugin não tratou.
+Como corrigir: anote o id da execução e avise quem mantém o plugin.
+
+## Erros das ferramentas de apoio
+
+## URL_HAS_PARAMS
+Testar Endereço, Inspecionar ou Sugerir Passos recebeu um endereço com `{{params.*}}`.
+Como corrigir: informe um endereço de exemplo, com os parâmetros já preenchidos.
+
+## AI_NOT_CONFIGURED
+Sugerir Passos foi chamado sem a sua chave Gemini.
+Como corrigir: cadastre a chave no botão Minha Chave da habilidade (crie em aistudio.google.com/apikey).
+
+## AI_CREDENTIAL_REJECTED
+O serviço de IA recusou a chave Gemini cadastrada.
+Como corrigir: confira a chave no Google AI Studio e troque-a em Minha Chave.
+
+## AI_UNAVAILABLE
+O serviço de IA não respondeu ou respondeu com erro.
+Como corrigir: tente de novo em instantes.
+
+## AI_EMPTY_ANSWER
+A IA não devolveu passos aproveitáveis.
+Como corrigir: escreva o objetivo com mais detalhes (o que abrir, o que preencher, o que coletar).
+
+## Problemas da validação (editor)
+
+## MISSING_FIELD
+A ação do passo precisa de um campo que está vazio.
+Como corrigir: preencha o campo apontado no passo.
+
+## INVALID_FIELD
+Um campo está fora do formato (campo de Extrair Lista, páginas, tempo ou estado).
+Como corrigir: siga o formato indicado na mensagem (ex.: `nome = seletor @atributo`).
+
+## INVALID_NAME
+Nome de parâmetro ou de variável fora do padrão.
+Como corrigir: use letras minúsculas, números e `_`, começando por letra.
+
+## DUPLICATE_PARAM
+Dois parâmetros com o mesmo nome.
+Como corrigir: deixe um nome só por parâmetro.
+
+## UNKNOWN_PARAM
+O passo usa `{{params.nome}}` de um parâmetro não declarado.
+Como corrigir: declare o parâmetro em Parâmetros ou corrija o nome.
+
+## UNKNOWN_SECRET
+O passo usa um acesso que não existe.
+Como corrigir: use `{{secrets.SITE_USER}}` ou `{{secrets.SITE_PASSWORD}}`.
+
+## SECRET_NOT_ALLOWED
+O acesso aparece fora do campo Valor de Preencher ou Escolher Opção.
+Como corrigir: use `{{secrets.*}}` só em Valor, para o login nunca aparecer em endereço nem em registro.
+
+## INVALID_PLACEHOLDER
+Um valor entre `{{ }}` não é `params`, `vars` nem `secrets`.
+Como corrigir: use `{{params.nome}}`, `{{vars.nome}}` ou `{{secrets.SITE_USER}}`.
+
+## NO_STEPS
+A rotina ainda não tem passos (aviso: o rascunho grava, a publicação espera).
+Como corrigir: acrescente ao menos um passo.

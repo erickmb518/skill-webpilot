@@ -1,0 +1,1563 @@
+{
+  "contract_version": "1.4",
+  "id": "web-pilot",
+  "version": "0.1.0",
+  "name": {
+    "pt-BR": "Web Pilot",
+    "en": "Web Pilot"
+  },
+  "description": {
+    "pt-BR": "Rotinas de navegação e coleta de dados em sites: abrir páginas, preencher, clicar e extrair textos, tabelas e listas.",
+    "en": "Web navigation and data collection routines: open pages, fill, click and extract texts, tables and lists."
+  },
+  "icon": "pi-globe",
+  "publisher": {
+    "name": "Equipe nexNation",
+    "contact": "dev@nexnation.ai"
+  },
+  "mcp": {
+    "path": "/mcp",
+    "domain": "webpilot"
+  },
+  "docs": {
+    "overview": "docs/overview.md",
+    "mcp_manual": "docs/mcp.md",
+    "coach_guide": "docs/coach.md",
+    "errors": "docs/errors.md",
+    "changelog": "CHANGELOG.md"
+  },
+  "user_secrets": [
+    {
+      "name": "SITE_USER",
+      "label": {
+        "pt-BR": "Usuário do Site",
+        "en": "Site User"
+      },
+      "description": {
+        "pt-BR": "Seu usuário no site que a rotina acessa. Vai só no passo Preencher, como {{secrets.SITE_USER}}.",
+        "en": "Your user on the site the routine opens."
+      },
+      "required": false
+    },
+    {
+      "name": "SITE_PASSWORD",
+      "label": {
+        "pt-BR": "Senha do Site",
+        "en": "Site Password"
+      },
+      "description": {
+        "pt-BR": "Sua senha no site que a rotina acessa. Nunca aparece no histórico nem no resultado.",
+        "en": "Your password on the site; never shown in history or results."
+      },
+      "required": false
+    },
+    {
+      "name": "GOOGLE_API_KEY",
+      "label": {
+        "pt-BR": "Chave Gemini",
+        "en": "Gemini Key"
+      },
+      "description": {
+        "pt-BR": "Sua chave do Google AI Studio, usada só em Sugerir Passos. O consumo fica na sua conta.",
+        "en": "Your Google AI Studio key, used only to suggest steps."
+      },
+      "required": false,
+      "help_url": "https://aistudio.google.com/apikey"
+    }
+  ],
+  "artifact_types": [
+    {
+      "type": "routine",
+      "label": {
+        "pt-BR": "Rotina",
+        "en": "Routine"
+      },
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Nome da rotina.",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "description": {
+            "type": "string",
+            "description": "O que a rotina faz e para quem.",
+            "maxLength": 1000
+          },
+          "engine": {
+            "type": "string",
+            "description": "Motor: http (leve, páginas sem JavaScript) ou browser (navegador, para login, cliques e páginas dinâmicas).",
+            "enum": [
+              "http",
+              "browser"
+            ],
+            "default": "http"
+          },
+          "start_url": {
+            "type": "string",
+            "description": "Endereço aberto antes do primeiro passo (aceita {{params.*}}).",
+            "maxLength": 2000
+          },
+          "goal": {
+            "type": "string",
+            "description": "Objetivo em português, usado para sugerir passos com IA.",
+            "maxLength": 2000
+          },
+          "params": {
+            "type": "array",
+            "maxItems": 20,
+            "description": "Parâmetros que cada execução informa.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Nome usado em {{params.nome}} (minúsculas, números e _).",
+                  "maxLength": 32,
+                  "pattern": "^[a-z][a-z0-9_]{0,31}$"
+                },
+                "label": {
+                  "type": "string",
+                  "description": "Rótulo para quem executa.",
+                  "maxLength": 60
+                },
+                "required": {
+                  "type": "boolean",
+                  "description": "A execução precisa trazer este parâmetro."
+                },
+                "example": {
+                  "type": "string",
+                  "description": "Exemplo de valor.",
+                  "maxLength": 200
+                }
+              }
+            }
+          },
+          "steps": {
+            "type": "array",
+            "maxItems": 100,
+            "description": "Passos executados em ordem.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "action"
+              ],
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "description": "Ação do passo.",
+                  "enum": [
+                    "goto",
+                    "click",
+                    "fill",
+                    "select",
+                    "press",
+                    "wait_for",
+                    "wait",
+                    "scroll",
+                    "extract_text",
+                    "extract_attribute",
+                    "extract_table",
+                    "extract_list",
+                    "screenshot",
+                    "download",
+                    "assert"
+                  ]
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Nome curto do passo, mostrado no histórico.",
+                  "maxLength": 120
+                },
+                "selector": {
+                  "type": "string",
+                  "description": "Seletor do elemento (CSS; no motor Navegador também text=...). Aceita {{params.*}}.",
+                  "maxLength": 500
+                },
+                "value": {
+                  "type": "string",
+                  "description": "Valor a preencher ou escolher (aceita {{params.*}}, {{vars.*}} e {{secrets.SITE_USER}}/{{secrets.SITE_PASSWORD}}); em Conferir Página, a mensagem de erro.",
+                  "maxLength": 2000
+                },
+                "url": {
+                  "type": "string",
+                  "description": "Endereço a abrir (aceita {{params.*}} e {{vars.*}}).",
+                  "maxLength": 2000
+                },
+                "key": {
+                  "type": "string",
+                  "description": "Tecla a apertar: Enter, Tab, Escape, ArrowDown...",
+                  "maxLength": 40
+                },
+                "attribute": {
+                  "type": "string",
+                  "description": "Atributo a extrair: href, src, value, title...",
+                  "maxLength": 64
+                },
+                "save_as": {
+                  "type": "string",
+                  "description": "Nome da variável que guarda o resultado (minúsculas, números e _).",
+                  "maxLength": 32
+                },
+                "fields": {
+                  "type": "array",
+                  "maxItems": 30,
+                  "description": "Campos de cada item da lista: 'nome = seletor' ou 'nome = seletor @atributo' ('nome = @href' lê o próprio bloco).",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 300
+                  }
+                },
+                "multiple": {
+                  "type": "boolean",
+                  "description": "Guardar todos os elementos encontrados (lista) em vez do primeiro."
+                },
+                "next_selector": {
+                  "type": "string",
+                  "description": "Seletor do link ou botão de próxima página (vazio = uma página só).",
+                  "maxLength": 500
+                },
+                "max_pages": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 50,
+                  "description": "Máximo de páginas a percorrer."
+                },
+                "state": {
+                  "type": "string",
+                  "description": "Estado esperado do elemento.",
+                  "enum": [
+                    "visible",
+                    "hidden",
+                    "attached"
+                  ]
+                },
+                "ms": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 600000,
+                  "description": "Tempo de espera em milissegundos."
+                },
+                "amount": {
+                  "type": "integer",
+                  "minimum": -20000,
+                  "maximum": 20000,
+                  "description": "Quanto rolar, em pixels (negativo sobe)."
+                },
+                "contains": {
+                  "type": "string",
+                  "description": "Texto que precisa aparecer na página (ou no elemento do seletor).",
+                  "maxLength": 500
+                },
+                "filename": {
+                  "type": "string",
+                  "description": "Nome do arquivo gravado (captura ou download).",
+                  "maxLength": 150
+                },
+                "timeout_ms": {
+                  "type": "integer",
+                  "minimum": 1000,
+                  "maximum": 120000,
+                  "description": "Tempo limite deste passo, em ms (vazio = o da rotina)."
+                },
+                "optional": {
+                  "type": "boolean",
+                  "description": "Se falhar, registra e segue para o próximo passo."
+                }
+              }
+            }
+          },
+          "options": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Opções da execução.",
+            "properties": {
+              "timeout_ms": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 120000,
+                "default": 15000,
+                "description": "Tempo limite de cada passo, em ms."
+              },
+              "screenshot_on_error": {
+                "type": "boolean",
+                "default": true,
+                "description": "No Navegador, gravar a tela (erro.png) quando um passo falhar."
+              },
+              "viewport": {
+                "type": "string",
+                "description": "Tamanho da janela do Navegador.",
+                "enum": [
+                  "desktop",
+                  "mobile"
+                ],
+                "default": "desktop"
+              },
+              "rows_from": {
+                "type": "string",
+                "description": "Variável de Extrair Lista/Tabela mostrada como tabela principal (vazio = a última).",
+                "maxLength": 32
+              }
+            }
+          }
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "params": {
+            "type": "array",
+            "maxItems": 20,
+            "description": "Valores dos parâmetros da rotina.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Nome do parâmetro.",
+                  "maxLength": 32
+                },
+                "value": {
+                  "type": "string",
+                  "description": "Valor do parâmetro.",
+                  "maxLength": 2000
+                }
+              }
+            }
+          }
+        }
+      },
+      "result_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rows_name",
+          "row_count",
+          "rows",
+          "data",
+          "pages_visited",
+          "final_url",
+          "duration_ms",
+          "steps"
+        ],
+        "properties": {
+          "rows_name": {
+            "type": "string",
+            "description": "Variável da tabela principal."
+          },
+          "row_count": {
+            "type": "integer",
+            "description": "Total de linhas coletadas na tabela principal."
+          },
+          "rows": {
+            "type": "array",
+            "description": "Prévia das linhas (até 200; todas no arquivo CSV).",
+            "items": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "data": {
+            "type": "object",
+            "description": "Demais variáveis coletadas (prévia; tudo em dados.json)."
+          },
+          "pages_visited": {
+            "type": "integer",
+            "description": "Páginas abertas."
+          },
+          "final_url": {
+            "type": "string",
+            "description": "Endereço da última página."
+          },
+          "duration_ms": {
+            "type": "integer",
+            "description": "Duração em milissegundos."
+          },
+          "steps": {
+            "type": "array",
+            "description": "Registro de cada passo.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "index": {
+                  "type": "integer"
+                },
+                "action": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "ok",
+                    "skipped",
+                    "failed"
+                  ]
+                },
+                "ms": {
+                  "type": "integer"
+                },
+                "detail": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "list_fields": [
+        "name",
+        "engine",
+        "start_url"
+      ],
+      "execution": {
+        "max_duration_seconds": 900,
+        "heartbeat_seconds": 10,
+        "cancellable": true
+      },
+      "screens": {
+        "editor": {
+          "rows": [
+            {
+              "columns": [
+                {
+                  "width": 8,
+                  "component": "text",
+                  "source": "artifact.name",
+                  "label": {
+                    "pt-BR": "Nome",
+                    "en": "Nome"
+                  },
+                  "props": {
+                    "max_length": 120
+                  }
+                },
+                {
+                  "width": 4,
+                  "component": "select",
+                  "source": "artifact.engine",
+                  "label": {
+                    "pt-BR": "Motor",
+                    "en": "Motor"
+                  },
+                  "props": {
+                    "options": [
+                      {
+                        "value": "http",
+                        "label": "Leve"
+                      },
+                      {
+                        "value": "browser",
+                        "label": "Navegador"
+                      }
+                    ],
+                    "help": "Leve lê páginas sem JavaScript; Navegador clica, preenche e faz login."
+                  }
+                }
+              ]
+            },
+            {
+              "columns": [
+                {
+                  "width": 12,
+                  "component": "textarea",
+                  "source": "artifact.description",
+                  "label": {
+                    "pt-BR": "Descrição",
+                    "en": "Descrição"
+                  },
+                  "props": {
+                    "rows": 2
+                  }
+                }
+              ]
+            },
+            {
+              "columns": [
+                {
+                  "width": 6,
+                  "component": "text",
+                  "source": "artifact.start_url",
+                  "label": {
+                    "pt-BR": "Endereço Inicial",
+                    "en": "Endereço Inicial"
+                  },
+                  "props": {
+                    "placeholder": "https://..."
+                  }
+                },
+                {
+                  "width": 3,
+                  "component": "button",
+                  "label": {
+                    "pt-BR": "Testar Endereço",
+                    "en": "Testar Endereço"
+                  },
+                  "props": {
+                    "tool": "webpilot_check_url"
+                  }
+                },
+                {
+                  "width": 3,
+                  "component": "button",
+                  "label": {
+                    "pt-BR": "Inspecionar",
+                    "en": "Inspecionar"
+                  },
+                  "props": {
+                    "tool": "webpilot_inspect_page"
+                  }
+                }
+              ]
+            },
+            {
+              "columns": [
+                {
+                  "width": 9,
+                  "component": "textarea",
+                  "source": "artifact.goal",
+                  "label": {
+                    "pt-BR": "Objetivo",
+                    "en": "Objetivo"
+                  },
+                  "props": {
+                    "rows": 2,
+                    "placeholder": "Ex.: buscar o CPF e coletar a tabela de contratos"
+                  }
+                },
+                {
+                  "width": 3,
+                  "component": "button",
+                  "label": {
+                    "pt-BR": "Sugerir Passos",
+                    "en": "Sugerir Passos"
+                  },
+                  "props": {
+                    "tool": "webpilot_suggest_steps"
+                  }
+                }
+              ]
+            },
+            {
+              "columns": [
+                {
+                  "width": 12,
+                  "component": "repeat",
+                  "source": "artifact.params",
+                  "label": {
+                    "pt-BR": "Parâmetros",
+                    "en": "Parâmetros"
+                  },
+                  "props": {
+                    "item": {
+                      "rows": [
+                        {
+                          "columns": [
+                            {
+                              "width": 3,
+                              "component": "text",
+                              "source": "item.name",
+                              "label": {
+                                "pt-BR": "Nome",
+                                "en": "Nome"
+                              },
+                              "props": {
+                                "placeholder": "cpf"
+                              }
+                            },
+                            {
+                              "width": 4,
+                              "component": "text",
+                              "source": "item.label",
+                              "label": {
+                                "pt-BR": "Rótulo",
+                                "en": "Rótulo"
+                              }
+                            },
+                            {
+                              "width": 3,
+                              "component": "text",
+                              "source": "item.example",
+                              "label": {
+                                "pt-BR": "Exemplo",
+                                "en": "Exemplo"
+                              }
+                            },
+                            {
+                              "width": 2,
+                              "component": "toggle",
+                              "source": "item.required",
+                              "label": {
+                                "pt-BR": "Obrigatório",
+                                "en": "Obrigatório"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "add_label": "Novo Parâmetro",
+                    "max_items": 20
+                  }
+                }
+              ]
+            },
+            {
+              "columns": [
+                {
+                  "width": 12,
+                  "component": "repeat",
+                  "source": "artifact.steps",
+                  "label": {
+                    "pt-BR": "Passos",
+                    "en": "Passos"
+                  },
+                  "props": {
+                    "item": {
+                      "rows": [
+                        {
+                          "columns": [
+                            {
+                              "width": 4,
+                              "component": "select",
+                              "source": "item.action",
+                              "label": {
+                                "pt-BR": "Ação",
+                                "en": "Ação"
+                              },
+                              "props": {
+                                "options": [
+                                  {
+                                    "value": "goto",
+                                    "label": "Abrir Página"
+                                  },
+                                  {
+                                    "value": "click",
+                                    "label": "Clicar"
+                                  },
+                                  {
+                                    "value": "fill",
+                                    "label": "Preencher"
+                                  },
+                                  {
+                                    "value": "select",
+                                    "label": "Escolher Opção"
+                                  },
+                                  {
+                                    "value": "press",
+                                    "label": "Apertar Tecla"
+                                  },
+                                  {
+                                    "value": "wait_for",
+                                    "label": "Esperar Elemento"
+                                  },
+                                  {
+                                    "value": "wait",
+                                    "label": "Aguardar"
+                                  },
+                                  {
+                                    "value": "scroll",
+                                    "label": "Rolar Página"
+                                  },
+                                  {
+                                    "value": "extract_text",
+                                    "label": "Extrair Texto"
+                                  },
+                                  {
+                                    "value": "extract_attribute",
+                                    "label": "Extrair Atributo"
+                                  },
+                                  {
+                                    "value": "extract_table",
+                                    "label": "Extrair Tabela"
+                                  },
+                                  {
+                                    "value": "extract_list",
+                                    "label": "Extrair Lista"
+                                  },
+                                  {
+                                    "value": "screenshot",
+                                    "label": "Capturar Tela"
+                                  },
+                                  {
+                                    "value": "download",
+                                    "label": "Baixar Arquivo"
+                                  },
+                                  {
+                                    "value": "assert",
+                                    "label": "Conferir Página"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "width": 8,
+                              "component": "text",
+                              "source": "item.title",
+                              "label": {
+                                "pt-BR": "Nome",
+                                "en": "Nome"
+                              },
+                              "props": {
+                                "placeholder": "Ex.: Abrir resultados"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "columns": [
+                            {
+                              "width": 12,
+                              "component": "text",
+                              "source": "item.url",
+                              "label": {
+                                "pt-BR": "Endereço",
+                                "en": "Endereço"
+                              },
+                              "props": {
+                                "placeholder": "https://..."
+                              },
+                              "visible_if": {
+                                "source": "item.action",
+                                "equals": "goto"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "columns": [
+                            {
+                              "width": 8,
+                              "component": "text",
+                              "source": "item.selector",
+                              "label": {
+                                "pt-BR": "Seletor",
+                                "en": "Seletor"
+                              },
+                              "props": {
+                                "placeholder": "Ex.: div.produto"
+                              },
+                              "visible_if": {
+                                "source": "item.action",
+                                "in": [
+                                  "click",
+                                  "fill",
+                                  "select",
+                                  "press",
+                                  "wait_for",
+                                  "extract_text",
+                                  "extract_attribute",
+                                  "extract_table",
+                                  "extract_list",
+                                  "download",
+                                  "assert"
+                                ]
+                              }
+                            },
+                            {
+                              "width": 4,
+                              "component": "text",
+                              "source": "item.value",
+                              "label": {
+                                "pt-BR": "Valor",
+                                "en": "Valor"
+                              },
+                              "visible_if": {
+                                "source": "item.action",
+                                "in": [
+                                  "fill",
+                                  "select"
+                                ]
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "columns": [
+                            {
+                              "width": 4,
+                              "component": "text",
+                              "source": "item.key",
+                              "label": {
+                                "pt-BR": "Tecla",
+                                "en": "Tecla"
+                              },
+                              "props": {
+                                "placeholder": "Enter"
+                              },
+                              "visible_if": {
+                                "source": "item.action",
+                                "equals": "press"
+                              }
+                            },
+                            {
+                              "width": 4,
+                              "component": "text",
+                              "source": "item.attribute",
+                              "label": {
+                                "pt-BR": "Atributo",
+                                "en": "Atributo"
+                              },
+                              "props": {
+                                "placeholder": "href"
+                              },
+                              "visible_if": {
+                                "source": "item.action",
+                                "equals": "extract_attribute"
+                              }
+                            },
+                            {
+                              "width": 4,
+                              "component": "select",
+                              "source": "item.state",
+                              "label": {
+                                "pt-BR": "Estado",
+                                "en": "Estado"
+                              },
+                              "props": {
+                                "options": [
+                                  {
+                                    "value": "visible",
+                                    "label": "Visível"
+                                  },
+                                  {
+                                    "value": "hidden",
+                                    "label": "Oculto"
+                                  },
+                                  {
+                                    "value": "attached",
+                                    "label": "Na Página"
+                                  }
+                                ]
+                              },
+                              "visible_if": {
+                                "source": "item.action",
+                                "equals": "wait_for"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "columns": [
+                            {
+                              "width": 12,
+                              "component": "list",
+                              "source": "item.fields",
+                              "label": {
+                                "pt-BR": "Campos",
+                                "en": "Campos"
+                              },
+                              "props": {
+                                "placeholder": "nome = .titulo",
+                                "help": "Um campo por linha: nome = seletor, ou nome = seletor @atributo."
+                              },
+                              "visible_if": {
+                                "source": "item.action",
+                                "equals": "extract_list"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "columns": [
+                            {
+                              "width": 8,
+                              "component": "text",
+                              "source": "item.next_selector",
+                              "label": {
+                                "pt-BR": "Próxima Página",
+                                "en": "Próxima Página"
+                              },
+                              "props": {
+                                "placeholder": "a.proxima"
+                              },
+                              "visible_if": {
+                                "source": "item.action",
+                                "equals": "extract_list"
+                              }
+                            },
+                            {
+                              "width": 4,
+                              "component": "number",
+                              "source": "item.max_pages",
+                              "label": {
+                                "pt-BR": "Páginas",
+                                "en": "Páginas"
+                              },
+                              "props": {
+                                "min": 1,
+                                "max": 50
+                              },
+                              "visible_if": {
+                                "source": "item.action",
+                                "equals": "extract_list"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "columns": [
+                            {
+                              "width": 6,
+                              "component": "text",
+                              "source": "item.contains",
+                              "label": {
+                                "pt-BR": "Texto Esperado",
+                                "en": "Texto Esperado"
+                              },
+                              "visible_if": {
+                                "source": "item.action",
+                                "equals": "assert"
+                              }
+                            },
+                            {
+                              "width": 6,
+                              "component": "text",
+                              "source": "item.value",
+                              "label": {
+                                "pt-BR": "Mensagem",
+                                "en": "Mensagem"
+                              },
+                              "props": {
+                                "placeholder": "Login recusado"
+                              },
+                              "visible_if": {
+                                "source": "item.action",
+                                "equals": "assert"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "columns": [
+                            {
+                              "width": 4,
+                              "component": "number",
+                              "source": "item.ms",
+                              "label": {
+                                "pt-BR": "Milissegundos",
+                                "en": "Milissegundos"
+                              },
+                              "props": {
+                                "min": 1,
+                                "max": 600000,
+                                "step": 500
+                              },
+                              "visible_if": {
+                                "source": "item.action",
+                                "equals": "wait"
+                              }
+                            },
+                            {
+                              "width": 4,
+                              "component": "number",
+                              "source": "item.amount",
+                              "label": {
+                                "pt-BR": "Pixels",
+                                "en": "Pixels"
+                              },
+                              "props": {
+                                "step": 100
+                              },
+                              "visible_if": {
+                                "source": "item.action",
+                                "equals": "scroll"
+                              }
+                            },
+                            {
+                              "width": 4,
+                              "component": "text",
+                              "source": "item.filename",
+                              "label": {
+                                "pt-BR": "Arquivo",
+                                "en": "Arquivo"
+                              },
+                              "visible_if": {
+                                "source": "item.action",
+                                "in": [
+                                  "screenshot",
+                                  "download"
+                                ]
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "columns": [
+                            {
+                              "width": 4,
+                              "component": "text",
+                              "source": "item.save_as",
+                              "label": {
+                                "pt-BR": "Guardar Como",
+                                "en": "Guardar Como"
+                              },
+                              "props": {
+                                "placeholder": "produtos"
+                              },
+                              "visible_if": {
+                                "source": "item.action",
+                                "in": [
+                                  "extract_text",
+                                  "extract_attribute",
+                                  "extract_table",
+                                  "extract_list",
+                                  "download"
+                                ]
+                              }
+                            },
+                            {
+                              "width": 2,
+                              "component": "toggle",
+                              "source": "item.multiple",
+                              "label": {
+                                "pt-BR": "Todos",
+                                "en": "Todos"
+                              },
+                              "visible_if": {
+                                "source": "item.action",
+                                "in": [
+                                  "extract_text",
+                                  "extract_attribute"
+                                ]
+                              }
+                            },
+                            {
+                              "width": 3,
+                              "component": "number",
+                              "source": "item.timeout_ms",
+                              "label": {
+                                "pt-BR": "Tempo Limite",
+                                "en": "Tempo Limite"
+                              },
+                              "props": {
+                                "min": 1000,
+                                "max": 120000,
+                                "step": 1000
+                              }
+                            },
+                            {
+                              "width": 3,
+                              "component": "toggle",
+                              "source": "item.optional",
+                              "label": {
+                                "pt-BR": "Opcional",
+                                "en": "Opcional"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "add_label": "Novo Passo",
+                    "max_items": 100
+                  }
+                }
+              ]
+            },
+            {
+              "columns": [
+                {
+                  "width": 3,
+                  "component": "number",
+                  "source": "artifact.options.timeout_ms",
+                  "label": {
+                    "pt-BR": "Tempo Limite",
+                    "en": "Tempo Limite"
+                  },
+                  "props": {
+                    "min": 1000,
+                    "max": 120000,
+                    "step": 1000
+                  }
+                },
+                {
+                  "width": 3,
+                  "component": "text",
+                  "source": "artifact.options.rows_from",
+                  "label": {
+                    "pt-BR": "Tabela Principal",
+                    "en": "Tabela Principal"
+                  },
+                  "props": {
+                    "placeholder": "produtos"
+                  }
+                },
+                {
+                  "width": 3,
+                  "component": "select",
+                  "source": "artifact.options.viewport",
+                  "label": {
+                    "pt-BR": "Tela",
+                    "en": "Tela"
+                  },
+                  "props": {
+                    "options": [
+                      {
+                        "value": "desktop",
+                        "label": "Computador"
+                      },
+                      {
+                        "value": "mobile",
+                        "label": "Celular"
+                      }
+                    ]
+                  },
+                  "visible_if": {
+                    "source": "artifact.engine",
+                    "equals": "browser"
+                  }
+                },
+                {
+                  "width": 3,
+                  "component": "toggle",
+                  "source": "artifact.options.screenshot_on_error",
+                  "label": {
+                    "pt-BR": "Capturar Erro",
+                    "en": "Capturar Erro"
+                  },
+                  "visible_if": {
+                    "source": "artifact.engine",
+                    "equals": "browser"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "test_input": {
+          "rows": [
+            {
+              "columns": [
+                {
+                  "width": 12,
+                  "component": "markdown",
+                  "props": {
+                    "text": "Informe o valor de cada parâmetro declarado na rotina (nome igual ao do parâmetro)."
+                  }
+                }
+              ]
+            },
+            {
+              "columns": [
+                {
+                  "width": 12,
+                  "component": "repeat",
+                  "source": "input.params",
+                  "label": {
+                    "pt-BR": "Parâmetros",
+                    "en": "Parâmetros"
+                  },
+                  "props": {
+                    "item": {
+                      "rows": [
+                        {
+                          "columns": [
+                            {
+                              "width": 4,
+                              "component": "text",
+                              "source": "item.name",
+                              "label": {
+                                "pt-BR": "Nome",
+                                "en": "Nome"
+                              }
+                            },
+                            {
+                              "width": 8,
+                              "component": "text",
+                              "source": "item.value",
+                              "label": {
+                                "pt-BR": "Valor",
+                                "en": "Valor"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "add_label": "Novo Valor",
+                    "max_items": 20
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "result": {
+          "rows": [
+            {
+              "columns": [
+                {
+                  "width": 3,
+                  "component": "metric",
+                  "source": "execution.result.row_count",
+                  "label": {
+                    "pt-BR": "Linhas",
+                    "en": "Linhas"
+                  },
+                  "props": {
+                    "format": "integer"
+                  }
+                },
+                {
+                  "width": 3,
+                  "component": "metric",
+                  "source": "execution.result.pages_visited",
+                  "label": {
+                    "pt-BR": "Páginas",
+                    "en": "Páginas"
+                  },
+                  "props": {
+                    "format": "integer"
+                  }
+                },
+                {
+                  "width": 3,
+                  "component": "metric",
+                  "source": "execution.result.duration_ms",
+                  "label": {
+                    "pt-BR": "Duração",
+                    "en": "Duração"
+                  },
+                  "props": {
+                    "unit": "ms",
+                    "format": "integer"
+                  }
+                },
+                {
+                  "width": 3,
+                  "component": "markdown",
+                  "source": "execution.result.final_url",
+                  "label": {
+                    "pt-BR": "Página Final",
+                    "en": "Página Final"
+                  }
+                }
+              ]
+            },
+            {
+              "columns": [
+                {
+                  "width": 12,
+                  "component": "table",
+                  "source": "execution.result.rows",
+                  "label": {
+                    "pt-BR": "Dados",
+                    "en": "Dados"
+                  },
+                  "props": {
+                    "page_size": 20
+                  }
+                }
+              ]
+            },
+            {
+              "columns": [
+                {
+                  "width": 8,
+                  "component": "table",
+                  "source": "execution.result.steps",
+                  "label": {
+                    "pt-BR": "Passos",
+                    "en": "Passos"
+                  },
+                  "props": {
+                    "columns": [
+                      {
+                        "key": "index",
+                        "label": "Nº"
+                      },
+                      {
+                        "key": "title",
+                        "label": "Passo"
+                      },
+                      {
+                        "key": "status",
+                        "label": "Situação"
+                      },
+                      {
+                        "key": "ms",
+                        "label": "Tempo"
+                      },
+                      {
+                        "key": "detail",
+                        "label": "Detalhe"
+                      }
+                    ],
+                    "page_size": 20
+                  }
+                },
+                {
+                  "width": 4,
+                  "component": "timeline",
+                  "source": "execution.events",
+                  "label": {
+                    "pt-BR": "Andamento",
+                    "en": "Andamento"
+                  }
+                }
+              ]
+            },
+            {
+              "columns": [
+                {
+                  "width": 12,
+                  "component": "json",
+                  "source": "execution.result.data",
+                  "label": {
+                    "pt-BR": "Variáveis",
+                    "en": "Variáveis"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "extracts-list",
+      "artifact_type": "routine",
+      "artifact": {
+        "name": "Produtos da Loja",
+        "engine": "http",
+        "start_url": "data:text/html;charset=utf-8;base64,PGh0bWw+PGhlYWQ+PHRpdGxlPkxvamEgRXhlbXBsbzwvdGl0bGU+PC9oZWFkPjxib2R5PjxoMT5Qcm9kdXRvczwvaDE+PGRpdiBjbGFzcz0ncHJvZHV0byc+PGgyIGNsYXNzPSdub21lJz5DYW5ldGE8L2gyPjxzcGFuIGNsYXNzPSdwcmVjbyc+UiQgMiw1MDwvc3Bhbj48YSBocmVmPSdodHRwczovL2xvamEuZXhlbXBsby5jb20vY2FuZXRhJz52ZXI8L2E+PC9kaXY+PGRpdiBjbGFzcz0ncHJvZHV0byc+PGgyIGNsYXNzPSdub21lJz5DYWRlcm5vPC9oMj48c3BhbiBjbGFzcz0ncHJlY28nPlIkIDE4LDkwPC9zcGFuPjxhIGhyZWY9J2h0dHBzOi8vbG9qYS5leGVtcGxvLmNvbS9jYWRlcm5vJz52ZXI8L2E+PC9kaXY+PGRpdiBjbGFzcz0ncHJvZHV0byc+PGgyIGNsYXNzPSdub21lJz5Mw6FwaXM8L2gyPjxzcGFuIGNsYXNzPSdwcmVjbyc+UiQgMSwyMDwvc3Bhbj48YSBocmVmPSdodHRwczovL2xvamEuZXhlbXBsby5jb20vbGFwaXMnPnZlcjwvYT48L2Rpdj48L2JvZHk+PC9odG1sPg==",
+        "steps": [
+          {
+            "action": "extract_list",
+            "title": "Coletar produtos",
+            "selector": "div.produto",
+            "save_as": "produtos",
+            "fields": [
+              "nome = .nome",
+              "preco = .preco",
+              "link = a @href"
+            ]
+          }
+        ]
+      },
+      "input": {},
+      "expect": {
+        "status": "succeeded",
+        "result_contains": {
+          "rows_name": "produtos",
+          "row_count": 3,
+          "pages_visited": 1
+        },
+        "event_types": [
+          "step_started",
+          "step_finished",
+          "file_created"
+        ]
+      }
+    },
+    {
+      "id": "extracts-table",
+      "artifact_type": "routine",
+      "input": {},
+      "artifact": {
+        "name": "Tabela de Preços",
+        "engine": "http",
+        "start_url": "data:text/html;charset=utf-8;base64,PGh0bWw+PGJvZHk+PGgxPlRhYmVsYSBkZSBQcmXDp29zPC9oMT48dGFibGUgaWQ9J3ByZWNvcyc+PHRyPjx0aD5Qcm9kdXRvPC90aD48dGg+UHJlw6dvPC90aD48L3RyPjx0cj48dGQ+Q2FuZXRhPC90ZD48dGQ+Miw1MDwvdGQ+PC90cj48dHI+PHRkPkNhZGVybm88L3RkPjx0ZD4xOCw5MDwvdGQ+PC90cj48L3RhYmxlPjwvYm9keT48L2h0bWw+",
+        "steps": [
+          {
+            "action": "extract_text",
+            "title": "Título",
+            "selector": "h1",
+            "save_as": "titulo"
+          },
+          {
+            "action": "extract_table",
+            "title": "Preços",
+            "selector": "#precos",
+            "save_as": "precos"
+          }
+        ]
+      },
+      "expect": {
+        "status": "succeeded",
+        "result_contains": {
+          "rows_name": "precos",
+          "row_count": 2,
+          "data": {
+            "titulo": "Tabela de Preços"
+          }
+        }
+      }
+    },
+    {
+      "id": "checks-param",
+      "artifact_type": "routine",
+      "artifact": {
+        "name": "Conferir Produto",
+        "engine": "http",
+        "start_url": "data:text/html;charset=utf-8;base64,PGh0bWw+PGhlYWQ+PHRpdGxlPkxvamEgRXhlbXBsbzwvdGl0bGU+PC9oZWFkPjxib2R5PjxoMT5Qcm9kdXRvczwvaDE+PGRpdiBjbGFzcz0ncHJvZHV0byc+PGgyIGNsYXNzPSdub21lJz5DYW5ldGE8L2gyPjxzcGFuIGNsYXNzPSdwcmVjbyc+UiQgMiw1MDwvc3Bhbj48YSBocmVmPSdodHRwczovL2xvamEuZXhlbXBsby5jb20vY2FuZXRhJz52ZXI8L2E+PC9kaXY+PGRpdiBjbGFzcz0ncHJvZHV0byc+PGgyIGNsYXNzPSdub21lJz5DYWRlcm5vPC9oMj48c3BhbiBjbGFzcz0ncHJlY28nPlIkIDE4LDkwPC9zcGFuPjxhIGhyZWY9J2h0dHBzOi8vbG9qYS5leGVtcGxvLmNvbS9jYWRlcm5vJz52ZXI8L2E+PC9kaXY+PGRpdiBjbGFzcz0ncHJvZHV0byc+PGgyIGNsYXNzPSdub21lJz5Mw6FwaXM8L2gyPjxzcGFuIGNsYXNzPSdwcmVjbyc+UiQgMSwyMDwvc3Bhbj48YSBocmVmPSdodHRwczovL2xvamEuZXhlbXBsby5jb20vbGFwaXMnPnZlcjwvYT48L2Rpdj48L2JvZHk+PC9odG1sPg==",
+        "params": [
+          {
+            "name": "produto",
+            "label": "Produto",
+            "required": true,
+            "example": "Caderno"
+          }
+        ],
+        "steps": [
+          {
+            "action": "assert",
+            "title": "Produto na página",
+            "contains": "{{params.produto}}",
+            "value": "Produto não encontrado"
+          },
+          {
+            "action": "extract_text",
+            "title": "Título",
+            "selector": "h1",
+            "save_as": "titulo"
+          }
+        ]
+      },
+      "input": {
+        "params": [
+          {
+            "name": "produto",
+            "value": "Caderno"
+          }
+        ]
+      },
+      "expect": {
+        "status": "succeeded",
+        "result_contains": {
+          "data": {
+            "titulo": "Produtos"
+          }
+        }
+      }
+    },
+    {
+      "id": "fails-missing-param",
+      "artifact_type": "routine",
+      "artifact": {
+        "name": "Conferir Produto",
+        "engine": "http",
+        "start_url": "data:text/html;charset=utf-8;base64,PGh0bWw+PGhlYWQ+PHRpdGxlPkxvamEgRXhlbXBsbzwvdGl0bGU+PC9oZWFkPjxib2R5PjxoMT5Qcm9kdXRvczwvaDE+PGRpdiBjbGFzcz0ncHJvZHV0byc+PGgyIGNsYXNzPSdub21lJz5DYW5ldGE8L2gyPjxzcGFuIGNsYXNzPSdwcmVjbyc+UiQgMiw1MDwvc3Bhbj48YSBocmVmPSdodHRwczovL2xvamEuZXhlbXBsby5jb20vY2FuZXRhJz52ZXI8L2E+PC9kaXY+PGRpdiBjbGFzcz0ncHJvZHV0byc+PGgyIGNsYXNzPSdub21lJz5DYWRlcm5vPC9oMj48c3BhbiBjbGFzcz0ncHJlY28nPlIkIDE4LDkwPC9zcGFuPjxhIGhyZWY9J2h0dHBzOi8vbG9qYS5leGVtcGxvLmNvbS9jYWRlcm5vJz52ZXI8L2E+PC9kaXY+PGRpdiBjbGFzcz0ncHJvZHV0byc+PGgyIGNsYXNzPSdub21lJz5Mw6FwaXM8L2gyPjxzcGFuIGNsYXNzPSdwcmVjbyc+UiQgMSwyMDwvc3Bhbj48YSBocmVmPSdodHRwczovL2xvamEuZXhlbXBsby5jb20vbGFwaXMnPnZlcjwvYT48L2Rpdj48L2JvZHk+PC9odG1sPg==",
+        "params": [
+          {
+            "name": "produto",
+            "label": "Produto",
+            "required": true,
+            "example": "Caderno"
+          }
+        ],
+        "steps": [
+          {
+            "action": "assert",
+            "title": "Produto na página",
+            "contains": "{{params.produto}}",
+            "value": "Produto não encontrado"
+          },
+          {
+            "action": "extract_text",
+            "title": "Título",
+            "selector": "h1",
+            "save_as": "titulo"
+          }
+        ]
+      },
+      "input": {},
+      "expect": {
+        "status": "failed",
+        "error_code": "PARAM_REQUIRED"
+      }
+    },
+    {
+      "id": "fails-selector",
+      "artifact_type": "routine",
+      "input": {},
+      "artifact": {
+        "name": "Seletor Errado",
+        "engine": "http",
+        "start_url": "data:text/html;charset=utf-8;base64,PGh0bWw+PGhlYWQ+PHRpdGxlPkxvamEgRXhlbXBsbzwvdGl0bGU+PC9oZWFkPjxib2R5PjxoMT5Qcm9kdXRvczwvaDE+PGRpdiBjbGFzcz0ncHJvZHV0byc+PGgyIGNsYXNzPSdub21lJz5DYW5ldGE8L2gyPjxzcGFuIGNsYXNzPSdwcmVjbyc+UiQgMiw1MDwvc3Bhbj48YSBocmVmPSdodHRwczovL2xvamEuZXhlbXBsby5jb20vY2FuZXRhJz52ZXI8L2E+PC9kaXY+PGRpdiBjbGFzcz0ncHJvZHV0byc+PGgyIGNsYXNzPSdub21lJz5DYWRlcm5vPC9oMj48c3BhbiBjbGFzcz0ncHJlY28nPlIkIDE4LDkwPC9zcGFuPjxhIGhyZWY9J2h0dHBzOi8vbG9qYS5leGVtcGxvLmNvbS9jYWRlcm5vJz52ZXI8L2E+PC9kaXY+PGRpdiBjbGFzcz0ncHJvZHV0byc+PGgyIGNsYXNzPSdub21lJz5Mw6FwaXM8L2gyPjxzcGFuIGNsYXNzPSdwcmVjbyc+UiQgMSwyMDwvc3Bhbj48YSBocmVmPSdodHRwczovL2xvamEuZXhlbXBsby5jb20vbGFwaXMnPnZlcjwvYT48L2Rpdj48L2JvZHk+PC9odG1sPg==",
+        "steps": [
+          {
+            "action": "extract_text",
+            "title": "Elemento ausente",
+            "selector": ".nao-existe",
+            "save_as": "nada"
+          }
+        ]
+      },
+      "expect": {
+        "status": "failed",
+        "error_code": "SELECTOR_NOT_FOUND"
+      }
+    },
+    {
+      "id": "fails-blocked-host",
+      "artifact_type": "routine",
+      "input": {},
+      "artifact": {
+        "name": "Endereço Interno",
+        "engine": "http",
+        "start_url": "http://127.0.0.1/",
+        "steps": [
+          {
+            "action": "extract_text",
+            "title": "Título",
+            "selector": "h1",
+            "save_as": "titulo"
+          }
+        ]
+      },
+      "expect": {
+        "status": "failed",
+        "error_code": "URL_NOT_ALLOWED"
+      }
+    },
+    {
+      "id": "cancels-wait",
+      "artifact_type": "routine",
+      "input": {},
+      "cancel_after_seconds": 2,
+      "artifact": {
+        "name": "Espera Longa",
+        "engine": "http",
+        "start_url": "data:text/html;charset=utf-8;base64,PGh0bWw+PGhlYWQ+PHRpdGxlPkxvamEgRXhlbXBsbzwvdGl0bGU+PC9oZWFkPjxib2R5PjxoMT5Qcm9kdXRvczwvaDE+PGRpdiBjbGFzcz0ncHJvZHV0byc+PGgyIGNsYXNzPSdub21lJz5DYW5ldGE8L2gyPjxzcGFuIGNsYXNzPSdwcmVjbyc+UiQgMiw1MDwvc3Bhbj48YSBocmVmPSdodHRwczovL2xvamEuZXhlbXBsby5jb20vY2FuZXRhJz52ZXI8L2E+PC9kaXY+PGRpdiBjbGFzcz0ncHJvZHV0byc+PGgyIGNsYXNzPSdub21lJz5DYWRlcm5vPC9oMj48c3BhbiBjbGFzcz0ncHJlY28nPlIkIDE4LDkwPC9zcGFuPjxhIGhyZWY9J2h0dHBzOi8vbG9qYS5leGVtcGxvLmNvbS9jYWRlcm5vJz52ZXI8L2E+PC9kaXY+PGRpdiBjbGFzcz0ncHJvZHV0byc+PGgyIGNsYXNzPSdub21lJz5Mw6FwaXM8L2gyPjxzcGFuIGNsYXNzPSdwcmVjbyc+UiQgMSwyMDwvc3Bhbj48YSBocmVmPSdodHRwczovL2xvamEuZXhlbXBsby5jb20vbGFwaXMnPnZlcjwvYT48L2Rpdj48L2JvZHk+PC9odG1sPg==",
+        "steps": [
+          {
+            "action": "wait",
+            "title": "Aguardar",
+            "ms": 60000
+          }
+        ]
+      },
+      "expect": {
+        "status": "cancelled"
+      }
+    }
+  ]
+}

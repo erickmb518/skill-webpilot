@@ -1,0 +1,107 @@
+# -*- coding: utf-8 -*-
+"""
+webpilot_core/engines/http_engine.py - Light engine: downloads pages with the SSRF-guarded client and reads the HTML.
+
+No JavaScript runs. Navigation is ``goto`` and following links (pagination and downloads read the ``href`` of the
+element). Interactive actions are refused by the validator before a run starts; if one gets here it is an error.
+"""
+from typing import Optional
+from urllib.parse import urljoin
+
+import httpx
+from bs4 import BeautifulSoup
+
+from webpilot_core.engines.base import FileOut
+from webpilot_core.errors import PilotError, selector_not_found
+from webpilot_core.extract import parse, select
+from webpilot_core.safe_http import safe_get
+
+MAX_PAGE_BYTES = 3 * 1024 * 1024
+MAX_FILE_BYTES = 20 * 1024 * 1024
+PAGE_TYPES = ("text/html", "application/xhtml+xml", "text/plain", "text/xml", "application/xml")
+
+
+class HttpEngine:
+    """Engine without a browser, for static pages."""
+
+    def __init__(self, transport: Optional[httpx.AsyncBaseTransport] = None) -> None:
+        self.url = ""
+        self.pages_visited = 0
+        self._html = ""
+        self._transport = transport
+
+    async def open(self) -> None:
+        return None
+
+    async def close(self) -> None:
+        return None
+
+    async def goto(self, url: str, timeout_ms: int) -> None:
+        page = await safe_get(url, max_bytes=MAX_PAGE_BYTES, truncate=True, timeout=timeout_ms / 1000,
+                              transport=self._transport)
+        if page.content_type not in PAGE_TYPES:
+            raise PilotError("NOT_A_PAGE", f"O endereço '{url[:200]}' não é uma página (veio {page.content_type}).",
+                             "Abrir Página espera uma página da web, não um arquivo.",
+                             "Para guardar arquivos, use o passo Baixar Arquivo a partir do link.")
+        self._html = page.text()
+        self.url = page.final_url if not url.lower().startswith("data:") else "about:blank"
+        self.pages_visited += 1
+
+    async def soup(self) -> BeautifulSoup:
+        if not self.pages_visited:
+            raise PilotError("NO_PAGE_OPEN", "Nenhuma página está aberta.", "A rotina ainda não abriu um endereço.",
+                             "Preencha o Endereço Inicial ou ponha um passo Abrir Página antes.")
+        return parse(self._html)
+
+    async def _href(self, selector: str) -> Optional[str]:
+        found = select(await self.soup(), selector)
+        if not found:
+            return None
+        href = found[0].get("href") or found[0].get("data-href")
+        if not href or str(href).startswith(("#", "javascript:")):
+            return None
+        if not self.url.startswith("http"):
+            return str(href) if str(href).startswith("http") else None
+        return urljoin(self.url, str(href))
+
+    async def follow(self, selector: str, timeout_ms: int) -> bool:
+        target = await self._href(selector)
+        if not target:
+            return False
+        await self.goto(target, timeout_ms)
+        return True
+
+    async def download(self, selector: str, timeout_ms: int) -> FileOut:
+        target = await self._href(selector)
+        if not target:
+            raise selector_not_found(selector, "No motor leve o download lê o link (href) do elemento, e ele não "
+                                               "tem um link para arquivo.")
+        got = await safe_get(target, max_bytes=MAX_FILE_BYTES, truncate=False, timeout=timeout_ms / 1000,
+                             transport=self._transport)
+        return FileOut(got.filename, got.content, got.content_type or "application/octet-stream")
+
+    def _browser_only(self) -> PilotError:
+        return PilotError("STEP_NEEDS_BROWSER", "Este passo só funciona com o motor Navegador.",
+                          "O motor leve não clica nem preenche: ele só lê páginas.",
+                          "Troque o motor da rotina para Navegador.")
+
+    async def click(self, selector: str, timeout_ms: int) -> None:
+        raise self._browser_only()
+
+    async def fill(self, selector: str, value: str, timeout_ms: int) -> None:
+        raise self._browser_only()
+
+    async def select(self, selector: str, value: str, timeout_ms: int) -> None:
+        raise self._browser_only()
+
+    async def press(self, key: str, selector: Optional[str], timeout_ms: int) -> None:
+        raise self._browser_only()
+
+    async def wait_for(self, selector: str, state: str, timeout_ms: int) -> None:
+        raise self._browser_only()
+
+    async def scroll(self, amount: int) -> None:
+        raise self._browser_only()
+
+    async def screenshot(self) -> bytes:
+        raise self._browser_only()

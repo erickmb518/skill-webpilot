@@ -1,0 +1,68 @@
+{
+  "$id": "https://nexstudio/skills/contract/1.3/execution-event.schema.json",
+  "additionalProperties": false,
+  "description": "One entry of the execution history, as sent by the plugin.",
+  "properties": {
+    "data": {
+      "additionalProperties": true,
+      "title": "Data",
+      "type": "object"
+    },
+    "level": {
+      "default": "info",
+      "enum": [
+        "info",
+        "warning",
+        "error"
+      ],
+      "title": "Level",
+      "type": "string"
+    },
+    "message": {
+      "default": "",
+      "maxLength": 2000,
+      "title": "Message",
+      "type": "string"
+    },
+    "seq": {
+      "description": "Sequence number, starting at 1, without gaps.",
+      "minimum": 1,
+      "title": "Seq",
+      "type": "integer"
+    },
+    "step": {
+      "description": "Step of the run this event belongs to.",
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Step",
+      "type": "string"
+    },
+    "timestamp": {
+      "description": "ISO-8601 UTC instant.",
+      "maxLength": 40,
+      "minLength": 20,
+      "title": "Timestamp",
+      "type": "string"
+    },
+    "type": {
+      "enum": [
+        "step_started",
+        "step_finished",
+        "message",
+        "tool_call",
+        "file_created",
+        "cost"
+      ],
+      "title": "Type",
+      "type": "string"
+    }
+  },
+  "required": [
+    "seq",
+    "timestamp",
+    "step",
+    "type"
+  ],
+  "title": "ExecutionEvent",
+  "type": "object"
+}

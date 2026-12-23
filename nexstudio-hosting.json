@@ -1,0 +1,4 @@
+{
+  "app": "app:skill",
+  "secrets": ["BROWSER_WS_ENDPOINT"]
+}

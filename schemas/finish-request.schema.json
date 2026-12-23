@@ -1,0 +1,138 @@
+{
+  "$defs": {
+    "ExecutionError": {
+      "additionalProperties": false,
+      "description": "Structured failure: what failed, why, and how to fix it (RFC 7807 spirit).",
+      "properties": {
+        "code": {
+          "description": "Stable error code, e.g. INVOICE_UNREADABLE.",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$",
+          "title": "Code",
+          "type": "string"
+        },
+        "fix": {
+          "description": "How to fix it.",
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Fix",
+          "type": "string"
+        },
+        "what": {
+          "description": "What failed.",
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "What",
+          "type": "string"
+        },
+        "why": {
+          "description": "Why it failed.",
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Why",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "what",
+        "why",
+        "fix"
+      ],
+      "title": "ExecutionError",
+      "type": "object"
+    },
+    "Usage": {
+      "additionalProperties": false,
+      "description": "AI usage of the run, recorded in the platform cost log.",
+      "properties": {
+        "completion_tokens": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Completion Tokens",
+          "type": "integer"
+        },
+        "cost_usd": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cost Usd"
+        },
+        "model": {
+          "default": "",
+          "maxLength": 120,
+          "title": "Model",
+          "type": "string"
+        },
+        "prompt_tokens": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Prompt Tokens",
+          "type": "integer"
+        }
+      },
+      "title": "Usage",
+      "type": "object"
+    }
+  },
+  "$id": "https://nexstudio/skills/contract/1.3/finish-request.schema.json",
+  "additionalProperties": false,
+  "description": "Body of ``POST /api/skills/host/v1/executions/{id}/finish``.",
+  "properties": {
+    "error": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ExecutionError"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "result": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Result"
+    },
+    "status": {
+      "enum": [
+        "succeeded",
+        "failed",
+        "cancelled"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "usage": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Usage"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "status"
+  ],
+  "title": "FinishRequest",
+  "type": "object"
+}
