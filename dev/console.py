@@ -84,7 +84,9 @@ class Console:
 
     async def info(self, request: Request) -> Response:
         browser = bool((os.environ.get("BROWSER_WS_ENDPOINT") or "").strip())
-        return JSONResponse({"name": skill.manifest.name, "version": skill.manifest.version, "browser": browser})
+        name = skill.raw_manifest.get("name")
+        name = name.get("pt-BR", "") if isinstance(name, dict) else str(name or "")
+        return JSONResponse({"name": name, "version": skill.manifest.version, "browser": browser})
 
     async def tool(self, request: Request) -> Response:
         body = await request.json()
