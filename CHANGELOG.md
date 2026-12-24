@@ -1,5 +1,13 @@
 # Histórico de versões — Web Pilot
 
+## 0.9.3 — 2026-12-24
+
+- **Nome só uma vez no editor:** o nexStudio já pede o nome do item; o campo Nome do plugin saiu do editor e o nome da
+  rotina (`name`) ficou opcional.
+- **Modelo de IA por rotina** (`options.ai_model`, campo Modelo de IA no editor): Padrão do nexStudio, Gemini 3.8 Flash,
+  3.5 Flash, 3.5 Pro ou 4 Hydrogen. Vale no captcha pela IA e na sugestão de passos, no Estúdio (ao abrir) e nas
+  execuções; o pedido à IA do nexStudio leva o modelo. Modelo fora da lista para com `AI_MODEL_UNKNOWN`.
+
 ## 0.9.2 — 2026-12-24
 
 - **Playwright fixo em 1.65.1**, a versão do servidor de navegador do cluster (cliente e servidor precisam ser da mesma

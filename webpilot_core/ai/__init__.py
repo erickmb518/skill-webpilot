@@ -17,10 +17,11 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
-from webpilot_core.ai.config import AIConfig, CurrentCall, ai_config
+from webpilot_core.ai.config import MODELS, AIConfig, CurrentCall, ModelChoice, ai_config, choose
 from webpilot_core.ai.platform import PROVIDER
 
-__all__ = ["AIConfig", "CurrentCall", "PROVIDER", "Turn", "ai_config", "converse", "parse_json"]
+__all__ = ["AIConfig", "CurrentCall", "MODELS", "ModelChoice", "PROVIDER", "Turn", "ai_config", "choose", "converse",
+           "parse_json"]
 
 
 @dataclass

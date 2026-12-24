@@ -8,7 +8,7 @@ from typing import Any, Dict, List
 import httpx
 import pytest
 
-from webpilot_core.ai import AIConfig, CurrentCall, ai_config, converse, parse_json
+from webpilot_core.ai import MODELS, AIConfig, CurrentCall, ai_config, choose, converse, parse_json
 from webpilot_core.errors import PilotError
 
 URL = "http://nexstudio.test/api/skills/host/v1/model/generate"
@@ -23,6 +23,28 @@ def test_config_comes_only_from_the_call() -> None:
         assert err.value.code == "AI_NOT_AVAILABLE"
     assert CurrentCall().model_token == ""  # outside a nexStudio call (Studio panel): nothing
 
+
+
+def test_routine_picks_the_model_and_the_request_carries_it() -> None:
+    call = SimpleNamespace(model_url=URL, model_token="tok")
+    assert ai_config(choose(call, "gemini-3.5-pro")) == AIConfig(URL, "tok", "gemini-3.5-pro")
+    assert ai_config(choose(call, None)).model == ""  # Padrão do nexStudio
+    assert "" in MODELS and all(k.startswith("gemini-") for k in MODELS if k)
+    with pytest.raises(PilotError) as err:
+        choose(call, "gpt-5")
+    assert err.value.code == "AI_MODEL_UNKNOWN"
+    with pytest.raises(PilotError) as err:  # the choice never invents a token
+        ai_config(choose(None, "gemini-3.5-pro"))
+    assert err.value.code == "AI_NOT_AVAILABLE"
+    sent: List[Dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"model": "gemini-3.5-pro", "parts": [{"text": "ok"}]})
+
+    asyncio.run(converse(ai_config(choose(call, "gemini-3.5-pro")), "sis", [{"role": "user", "text": "oi"}],
+                         transport=httpx.MockTransport(handler)))
+    assert sent[0]["model"] == "gemini-3.5-pro"
 
 def test_request_shape_and_tool_loop() -> None:
     sent: List[Dict[str, Any]] = []

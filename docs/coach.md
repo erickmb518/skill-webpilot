@@ -11,8 +11,8 @@ Este guia orienta o Coach a montar e operar rotinas de navegação e coleta de d
 3. **Inspecionar a página:** chame `webpilot_inspect_page` com um endereço de exemplo (sem `{{params.*}}`). Use
    `repeated_blocks` para Extrair Lista, `tables` para Extrair Tabela e `fields`/`buttons` para Preencher e Clicar.
    Prefira os seletores sugeridos a inventar seletores.
-4. **Montar ou sugerir passos:** monte os passos você mesmo ou chame `webpilot_suggest_steps` (usa a chave Gemini da
-   pessoa; sem ela, avise que pode cadastrar em Minha Chave ou siga montando à mão).
+4. **Montar ou sugerir passos:** monte os passos você mesmo ou chame `webpilot_suggest_steps` (usa a IA do nexStudio;
+   passe em `ai_model` o `options.ai_model` da rotina, se houver, ou deixe vazio para o padrão do nexStudio).
 5. **Validar e gravar:** valide com `webpilot_validate` e grave o rascunho. Corrija cada problema pelo `path`
    (`steps.3.selector`) antes de publicar.
 6. **Testar:** peça a execução do rascunho com parâmetros de exemplo e leia o registro dos passos (`steps`) e o erro

@@ -9,6 +9,7 @@ schemas, screens or scenarios, then the tests and the validator.
 import base64, json, sys
 sys.path.insert(0, ".")
 from webpilot_core.actions import ACTIONS, STATES, MAX_PAGES, MAX_WAIT_MS
+from webpilot_core.ai import MODELS  # noqa: E402
 from webpilot_core.captcha import SERVICES as CAPTCHA_SERVICES  # noqa: E402
 
 def L(pt, en=None):
@@ -56,8 +57,8 @@ param_schema = {"type": "object", "additionalProperties": False, "required": ["n
     "label": s("Rótulo para quem executa.", maxLength=60),
     "required": {"type": "boolean", "description": "A execução precisa trazer este parâmetro."},
     "example": s("Exemplo de valor.", maxLength=200)}}
-artifact_schema = {"type": "object", "additionalProperties": False, "required": ["name"], "properties": {
-    "name": s("Nome da rotina.", minLength=1, maxLength=120),
+artifact_schema = {"type": "object", "additionalProperties": False, "properties": {
+    "name": s("Nome da rotina (opcional: a tela usa o nome do item).", maxLength=120),
     "description": s("O que a rotina faz e para quem.", maxLength=1000),
     "engine": s("Motor: http (leve, páginas sem JavaScript) ou browser (navegador, para login, cliques e páginas dinâmicas).", enum=["http", "browser"], default="http"),
     "start_url": s("Endereço aberto antes do primeiro passo (aceita {{params.*}}).", maxLength=2000),
@@ -69,7 +70,9 @@ artifact_schema = {"type": "object", "additionalProperties": False, "required": 
         "screenshot_on_error": {"type": "boolean", "default": True, "description": "No Navegador, gravar a tela (erro.png) quando um passo falhar."},
         "load_images": {"type": "boolean", "default": False, "description": "No Navegador, carregar imagens, vídeos e fontes (mais lento; ligado sozinho quando há Capturar Tela)."},
         "viewport": s("Tamanho da janela do Navegador.", enum=["desktop", "mobile"], default="desktop"),
-        "rows_from": s("Variável de Extrair Lista/Tabela mostrada como tabela principal (vazio = a última).", maxLength=32)}}}}
+        "rows_from": s("Variável de Extrair Lista/Tabela mostrada como tabela principal (vazio = a última).", maxLength=32),
+        "ai_model": s("Modelo de IA usado pela rotina (captcha pela IA e sugestão de passos); vazio = o padrão do nexStudio.",
+                      enum=list(MODELS), default="")}}}}
 input_schema = {"type": "object", "additionalProperties": False, "properties": {
     "params": {"type": "array", "maxItems": 20, "description": "Valores dos parâmetros da rotina.", "items": {
         "type": "object", "additionalProperties": False, "required": ["name"], "properties": {
@@ -118,8 +121,11 @@ step_item = {"rows": [
 param_item = {"rows": [row(col(4, "text", "item.name", "Nome", {"placeholder": "cpf_servidor", "help": "Letras minúsculas, números e _. Nos passos vira {{params.nome}}."}),
                            col(8, "text", "item.example", "Exemplo", {"placeholder": "Ex.: 281.844.708-94", "help": "Um valor de exemplo do que será enviado."}))]}
 editor = {"rows": [
-    row(col(12, "text", "artifact.name", "Nome", {"max_length": 120})),
     row(col(12, "textarea", "artifact.description", "Descrição", {"rows": 2})),
+    row(col(6, "select", "artifact.options.ai_model", "Modelo IA",
+            {"options": [{"value": k, "label": v} for k, v in MODELS.items()],
+             "help": "Usado no captcha pela IA e na sugestão de passos, no Estúdio e nas execuções. Padrão do nexStudio "
+                     "segue o modelo escolhido em Sistema."})),
     row(col(12, "repeat", "artifact.params", "Parâmetros", {"item": param_item, "add_label": "Novo Parâmetro", "max_items": 20})),
     row(col(12, "custom_panel", props={"panel_id": "estudio", "height": 860})),
 ]}
@@ -182,7 +188,7 @@ def secret(name, pt, en, dpt, den, url=None):
     return item
 
 manifest = {
-    "contract_version": "1.5", "id": "web-pilot", "version": "0.9.2",
+    "contract_version": "1.5", "id": "web-pilot", "version": "0.9.3",
     "platform_model": True,
     "name": L("Web Pilot"),
     "description": L("Rotinas de navegação e coleta de dados em sites: abrir páginas, preencher, clicar e extrair textos, tabelas e listas.",

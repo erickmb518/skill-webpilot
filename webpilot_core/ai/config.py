@@ -4,11 +4,11 @@ webpilot_core/ai/config.py - Where the plugin asks for AI: the model nexStudio a
 
 The manifest declares ``platform_model``; nexStudio sends ``X-Model-Url`` and ``X-Model-Token`` on the tool calls made
 for a person (screen and Coach: 5 minutes, up to 40 model calls), on executions (the whole run, up to 200) and on the
-Studio panel requests of the hosted plugin. The plugin has no AI key of its own and never uses another AI in its place:
+Studio panel requests of the hosted plugin. A routine may pick the model (``options.ai_model``, one of ``MODELS``). The plugin has no AI key of its own and never uses another AI in its place:
 without the token the AI functions stop with an actionable error.
 """
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Dict
 
 from webpilot_core.errors import PilotError
 
@@ -20,6 +20,49 @@ class AIConfig:
     url: str
     token: str = field(repr=False)
     model: str = ""  # empty: the platform's default model
+
+
+# Gemini models a routine may pick (the nexStudio catalog); "" = the model nexStudio has as default.
+MODELS: Dict[str, str] = {
+    "": "Padrão do nexStudio",
+    "gemini-3.8-flash": "Gemini 3.8 Flash",
+    "gemini-3.5-flash": "Gemini 3.5 Flash",
+    "gemini-3.5-pro": "Gemini 3.5 Pro",
+    "gemini-4-hydrogen": "Gemini 4 Hydrogen",
+}
+
+
+@dataclass(frozen=True)
+class ModelChoice:
+    """nexStudio's model endpoint of ``call`` with the model the routine picked (``options.ai_model``)."""
+
+    call: Any = field(repr=False)
+    ai_model: str = ""
+
+    @property
+    def model_url(self) -> str:
+        return str(getattr(self.call, "model_url", "") or "")
+
+    @property
+    def model_token(self) -> str:
+        return str(getattr(self.call, "model_token", "") or "")
+
+
+def choose(call: Any, ai_model: Any) -> ModelChoice:
+    """
+    ``call`` (a tool call, a panel request) asking for the routine's model.
+
+    @pattern Value Object
+    @governedBy docs/overview.md
+    @preExecution ``ai_model`` comes from ``options.ai_model`` (the schema only accepts keys of ``MODELS``).
+    @postExecution ``PilotError`` ``AI_MODEL_UNKNOWN`` for a model outside ``MODELS`` (never a silent swap).
+    """
+    model = str(ai_model or "").strip()
+    if model not in MODELS:
+        raise PilotError("AI_MODEL_UNKNOWN", f"O modelo de IA '{model}' não está na lista.",
+                         "A rotina pede um modelo que o Web Pilot não oferece.",
+                         "Escolha um modelo da lista Modelo de IA no editor (ou Padrão do nexStudio).")
+    return ModelChoice(call, model)
 
 
 def ai_config(call: Any) -> AIConfig:
@@ -37,7 +80,7 @@ def ai_config(call: Any) -> AIConfig:
     token = str(getattr(call, "model_token", "") or "").strip()
     if not url or not token:
         raise not_available()
-    return AIConfig(url, token)
+    return AIConfig(url, token, str(getattr(call, "ai_model", "") or ""))
 
 
 class CurrentCall:

@@ -201,6 +201,7 @@ def test_studio_prefers_the_coach_call_and_falls_back_to_the_panel_request() -> 
     from webpilot_core.studio.session import StudioSession, model_of
 
     session = StudioSession(key=("cbr", "ana"), engine=None)  # type: ignore[arg-type]
-    assert model_of(session) is None  # neither a tool call nor a panel request brought the AI
+    assert model_of(session).model_token == ""  # neither a tool call nor a panel request brought the AI
     session.model = SimpleNamespace(model_url="http://h/m", model_token="tok-painel")
-    assert model_of(session).model_token == "tok-painel"
+    session.ai_model = "gemini-3.5-flash"
+    assert model_of(session).model_token == "tok-painel" and model_of(session).ai_model == "gemini-3.5-flash"

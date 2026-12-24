@@ -4,6 +4,7 @@ webpilot_core/studio/service.py - Use cases of the live studio, shared by the pa
 """
 from typing import Any, Callable, Dict, List, Literal, Optional
 
+from webpilot_core.ai import choose
 from webpilot_core.engines.browser_engine import BrowserEngine
 from webpilot_core.errors import PilotError
 from webpilot_core.studio.actions import TIMEOUT_MS, replay
@@ -24,7 +25,7 @@ def error_body(exc: PilotError) -> Dict[str, Any]:
 async def open_studio(key: Key, start_url: str, *, steps: Optional[List[Dict[str, Any]]] = None,
                       declared: Optional[List[Any]] = None, values: Optional[Dict[str, str]] = None,
                       secret: Callable[[str], str] = lambda _n: "", do_replay: bool = False,
-                      viewport: str = "desktop", model: Any = None) -> Dict[str, Any]:
+                      viewport: str = "desktop", model: Any = None, ai_model: str = "") -> Dict[str, Any]:
     """
     Open the person's studio at ``start_url`` (a previous one is closed), optionally loading and replaying steps.
 
@@ -33,6 +34,7 @@ async def open_studio(key: Key, start_url: str, *, steps: Optional[List[Dict[str
     @preExecution ``key`` from a verified token; the browser server configured.
     @postExecution Open session at the page; ``PilotError`` when the address is refused or the browser is missing.
     """
+    choose(model, ai_model)  # an unknown model stops here, before the browser opens
     examples = _examples(declared)
     values = {**examples, **dict(values or {})}
     url = Scope(params=values).render((start_url or "").strip())
@@ -55,6 +57,7 @@ async def open_studio(key: Key, start_url: str, *, steps: Optional[List[Dict[str
     session.examples = {k: v for k, v in values.items() if v}
     session.secret = secret
     session.model = model
+    session.ai_model = ai_model.strip()
     session.params = {_name(p) for p in (declared or []) if _name(p)} | set(values)
     session.params |= {name for root, name in references(start_url) if root == "params"}
     report: Dict[str, Any] = {}

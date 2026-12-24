@@ -388,7 +388,8 @@
     const item = data.artifact || data;
     say("Abrindo o navegador…");
     const out = await api("open", {start_url: $("startUrl").value.trim(), steps: $("replay").checked ? item.steps : null,
-      params: (item.params || []).map((p) => ({name: p.name, example: p.example || ""})), replay: $("replay").checked && !$("replayRow").hidden});
+      params: (item.params || []).map((p) => ({name: p.name, example: p.example || ""})), replay: $("replay").checked && !$("replayRow").hidden,
+      ai_model: (item.options || {}).ai_model || ""});
     version = -1; if (streamAbort) streamAbort.abort(); apply(out); say(out.replay ? out.replay.message : "Estúdio aberto.");
   });
   $("goBtn").onclick = () => run(async () => { const out = await api("act", {action: "goto", url: $("addr").value.trim(), record: $("record").checked}); say(out.message); await refreshState(); });

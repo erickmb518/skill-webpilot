@@ -17,6 +17,7 @@ from pydantic import Field
 
 from nexstudio_skill import Run, Skill, ValidationIssue, current_call
 
+from webpilot_core.ai import choose
 from webpilot_core.engines import BrowserEngine, HttpEngine
 from webpilot_core.errors import PilotError
 from webpilot_core.extract import parse, text_of
@@ -121,12 +122,14 @@ async def webpilot_suggest_steps(
     goal: Annotated[str, Field(description="O que a rotina deve fazer, em português.", min_length=5, max_length=2000)],
     start_url: Url,
     engine: Engine = "http",
+    ai_model: Annotated[str, Field(description="Modelo de IA da rotina (options.ai_model); vazio = o padrão do nexStudio.",
+                                   max_length=40)] = "",
 ) -> Dict[str, Any]:
     """Propõe os passos de uma rotina a partir do objetivo e da página inspecionada, usando a IA do nexStudio."""
     try:
         soup, final_url = await _open_page(_plain_url(start_url), engine)
         report = await asyncio.to_thread(inspect_html, soup, final_url)
-        answer = await suggest_steps(goal, engine, report, current_call())
+        answer = await suggest_steps(goal, engine, report, choose(current_call(), ai_model))
     except PilotError as exc:
         return exc.as_answer()
     draft = {"name": "Sugestão", "engine": engine, "start_url": start_url, "steps": answer["steps"]}

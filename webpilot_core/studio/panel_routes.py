@@ -30,6 +30,7 @@ class OpenBody(BaseModel):
     params: List[Union[str, Dict[str, str]]] = Field(default_factory=list, max_length=20)
     replay: bool = False
     viewport: str = "desktop"
+    ai_model: str = Field(default="", max_length=40)
 
 
 class PickBody(BaseModel):
@@ -92,7 +93,7 @@ def register(skill: Any) -> None:
             body = OpenBody.model_validate(await _body(request))
             return JSONResponse(await open_studio(key_of(ctx), body.start_url, steps=body.steps, declared=body.params,
                                                   secret=ctx.secret, do_replay=body.replay, viewport=body.viewport,
-                                                  model=ctx))
+                                                  model=ctx, ai_model=body.ai_model))
         except ValidationError as exc:
             return _invalid(exc)
         except PilotError as exc:

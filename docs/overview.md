@@ -14,12 +14,13 @@ outros sistemas do nexNation.
 
 | Campo | O que é |
 |---|---|
-| Nome, Descrição | Identificação da rotina |
+| Descrição | O que a rotina faz (o nome é o do item no nexStudio) |
 | Motor | **Leve** (`http`): lê páginas sem JavaScript, rápido. **Navegador** (`browser`): abre um navegador de verdade para login, cliques e páginas dinâmicas |
 | Endereço Inicial | Página aberta antes do primeiro passo; aceita `{{params.nome}}` |
 | Parâmetros | Valores informados a cada execução (CPF, data, termo de busca) |
 | Passos | A sequência de ações, em ordem |
 | Opções | Tempo limite por passo, tabela principal, tamanho da janela, captura de tela no erro e Carregar Imagens |
+| Modelo IA | Modelo de IA da rotina (captcha pela IA e sugestão de passos, no Estúdio e nas execuções): Padrão do nexStudio ou um Gemini da lista |
 
 ## Ações dos passos
 
@@ -88,7 +89,7 @@ página. **Outra Janela** abre o navegador numa janela separada, e **Tela Cheia*
 
 - **Testar Endereço:** confere se o endereço é permitido, se responde e qual o título.
 - **Inspecionar:** lista campos, botões, links, tabelas e blocos que se repetem, com o seletor sugerido de cada um.
-- **Sugerir Passos:** propõe os passos a partir do Objetivo, com a sua chave Gemini (opcional).
+- **Sugerir Passos:** propõe os passos a partir do Objetivo, com a IA do nexStudio (no Modelo IA da rotina).
 
 ## Desempenho
 

@@ -1,7 +1,7 @@
 {
   "contract_version": "1.5",
   "id": "web-pilot",
-  "version": "0.9.2",
+  "version": "0.9.3",
   "platform_model": true,
   "name": {
     "pt-BR": "Web Pilot",
@@ -82,14 +82,10 @@
       "schema": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "name"
-        ],
         "properties": {
           "name": {
             "type": "string",
-            "description": "Nome da rotina.",
-            "minLength": 1,
+            "description": "Nome da rotina (opcional: a tela usa o nome do item).",
             "maxLength": 120
           },
           "description": {
@@ -334,6 +330,18 @@
                 "type": "string",
                 "description": "Variável de Extrair Lista/Tabela mostrada como tabela principal (vazio = a última).",
                 "maxLength": 32
+              },
+              "ai_model": {
+                "type": "string",
+                "description": "Modelo de IA usado pela rotina (captcha pela IA e sugestão de passos); vazio = o padrão do nexStudio.",
+                "enum": [
+                  "",
+                  "gemini-3.8-flash",
+                  "gemini-3.5-flash",
+                  "gemini-3.5-pro",
+                  "gemini-4-hydrogen"
+                ],
+                "default": ""
               }
             }
           }
@@ -493,22 +501,6 @@
               "columns": [
                 {
                   "width": 12,
-                  "component": "text",
-                  "source": "artifact.name",
-                  "label": {
-                    "pt-BR": "Nome",
-                    "en": "Nome"
-                  },
-                  "props": {
-                    "max_length": 120
-                  }
-                }
-              ]
-            },
-            {
-              "columns": [
-                {
-                  "width": 12,
                   "component": "textarea",
                   "source": "artifact.description",
                   "label": {
@@ -517,6 +509,44 @@
                   },
                   "props": {
                     "rows": 2
+                  }
+                }
+              ]
+            },
+            {
+              "columns": [
+                {
+                  "width": 6,
+                  "component": "select",
+                  "source": "artifact.options.ai_model",
+                  "label": {
+                    "pt-BR": "Modelo IA",
+                    "en": "Modelo IA"
+                  },
+                  "props": {
+                    "options": [
+                      {
+                        "value": "",
+                        "label": "Padrão do nexStudio"
+                      },
+                      {
+                        "value": "gemini-3.8-flash",
+                        "label": "Gemini 3.8 Flash"
+                      },
+                      {
+                        "value": "gemini-3.5-flash",
+                        "label": "Gemini 3.5 Flash"
+                      },
+                      {
+                        "value": "gemini-3.5-pro",
+                        "label": "Gemini 3.5 Pro"
+                      },
+                      {
+                        "value": "gemini-4-hydrogen",
+                        "label": "Gemini 4 Hydrogen"
+                      }
+                    ],
+                    "help": "Usado no captcha pela IA e na sugestão de passos, no Estúdio e nas execuções. Padrão do nexStudio segue o modelo escolhido em Sistema."
                   }
                 }
               ]
