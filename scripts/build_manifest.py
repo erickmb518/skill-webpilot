@@ -10,6 +10,7 @@ import base64, json, sys
 sys.path.insert(0, ".")
 from webpilot_core.actions import ACTIONS, STATES, MAX_PAGES, MAX_WAIT_MS
 from webpilot_core.ai import MODELS  # noqa: E402
+from webpilot_core.routine_settings import CAPTCHA_SERVICES as ROUTINE_CAPTCHA  # noqa: E402
 from webpilot_core.captcha import SERVICES as CAPTCHA_SERVICES  # noqa: E402
 
 def L(pt, en=None):
@@ -71,6 +72,10 @@ artifact_schema = {"type": "object", "additionalProperties": False, "properties"
         "load_images": {"type": "boolean", "default": False, "description": "No Navegador, carregar imagens, vídeos e fontes (mais lento; ligado sozinho quando há Capturar Tela)."},
         "viewport": s("Tamanho da janela do Navegador.", enum=["desktop", "mobile"], default="desktop"),
         "rows_from": s("Variável de Extrair Lista/Tabela mostrada como tabela principal (vazio = a última).", maxLength=32),
+        "captcha_service": s("Serviço de captcha da rotina (a parte secreta fica em Segredos > Chave do Captcha); vazio = o da habilidade.",
+                             enum=list(ROUTINE_CAPTCHA), default=""),
+        "captcha_webhook": s("Endereço público do webhook de captcha da empresa (o token, se houver, fica em Segredos).", maxLength=500),
+        "proxy_url": s("Proxy da empresa, com o usuário se ele pedir (http://usuario@proxy:3128); a senha fica em Segredos > Senha do Proxy.", maxLength=500),
         "ai_model": s("Modelo de IA usado pela rotina (captcha pela IA e sugestão de passos); vazio = o padrão do nexStudio.",
                       enum=list(MODELS), default="")}}}}
 input_schema = {"type": "object", "additionalProperties": False, "properties": {
@@ -125,7 +130,19 @@ editor = {"rows": [
     row(col(6, "select", "artifact.options.ai_model", "Modelo IA",
             {"options": [{"value": k, "label": v} for k, v in MODELS.items()],
              "help": "Usado no captcha pela IA e na sugestão de passos, no Estúdio e nas execuções. Padrão do nexStudio "
-                     "segue o modelo escolhido em Sistema."})),
+                     "segue o modelo escolhido em Sistema."}),
+        col(6, "select", "artifact.options.captcha_service", "Captcha",
+            {"options": [{"value": k, "label": v} for k, v in ROUTINE_CAPTCHA.items()],
+             "help": "Serviço que lê as imagens de captcha. A parte secreta (chave do 2Captcha ou Anti-Captcha, "
+                     "usuario:senha do DeathByCaptcha, token do webhook) vai em Segredos > Chave do Captcha, nunca aqui."})),
+    row(col(12, "text", "artifact.options.captcha_webhook", "Webhook",
+            {"placeholder": "https://n8n.suaempresa.com.br/webhook/captcha",
+             "help": "Endereço público do serviço de captcha da empresa. O token, se houver, vai em Segredos > Chave do Captcha."},
+            {"source": "artifact.options.captcha_service", "equals": "webhook"})),
+    row(col(12, "text", "artifact.options.proxy_url", "Proxy",
+            {"placeholder": "http://joao.silva@proxy.suaempresa.com.br:3128",
+             "help": "Opcional. Proxy da rede da empresa, com o seu usuário se ele pedir, para sites que só aceitam essa "
+                     "rede. A senha vai em Segredos > Senha do Proxy, nunca aqui."})),
     row(col(12, "repeat", "artifact.params", "Parâmetros", {"item": param_item, "add_label": "Novo Parâmetro", "max_items": 20})),
     row(col(12, "custom_panel", props={"panel_id": "estudio", "height": 860})),
 ]}
@@ -188,7 +205,7 @@ def secret(name, pt, en, dpt, den, url=None):
     return item
 
 manifest = {
-    "contract_version": "1.5", "id": "web-pilot", "version": "0.9.3",
+    "contract_version": "1.5", "id": "web-pilot", "version": "0.9.4",
     "platform_model": True,
     "name": L("Web Pilot"),
     "description": L("Rotinas de navegação e coleta de dados em sites: abrir páginas, preencher, clicar e extrair textos, tabelas e listas.",
@@ -199,9 +216,8 @@ manifest = {
     "docs": {"overview": "docs/overview.md", "mcp_manual": "docs/mcp.md", "coach_guide": "docs/coach.md",
              "errors": "docs/errors.md", "changelog": "CHANGELOG.md"},
     "user_secrets": [
-        secret("CAPTCHA", "Captcha", "Captcha", "Opcional. Seu serviço de captcha, numa linha: webhook:https://endereco|token (token opcional), 2captcha:CHAVE, anticaptcha:CHAVE, deathbycaptcha:USUARIO:SENHA ou ia. Vazio usa o serviço configurado na habilidade. Nunca aparece no histórico nem no resultado.", "Optional. Your captcha service, one line: webhook:https://url|token, 2captcha:KEY, anticaptcha:KEY, deathbycaptcha:USER:PASSWORD or ia."),
-        secret("WEB_PROXY", "Proxy da Empresa", "Company Proxy", "Opcional. Endereço do proxy da rede da sua empresa, com o seu usuário se ele pedir (http://joao.silva@proxy.empresa.com.br:3128), para sites que só aceitam essa rede.", "Optional. Your company network proxy (with your user if it asks), for sites that accept only that network."),
-        secret("WEB_PROXY_PASSWORD", "Senha do Proxy", "Proxy Password", "Opcional. Sua senha no proxy da empresa, como você digita (sem códigos). Nunca aparece no histórico nem no resultado.", "Optional. Your company proxy password, as typed; never shown."),
+        secret("CAPTCHA", "Chave do Captcha", "Captcha Key", "Opcional. Só a parte secreta do captcha escolhido no editor da rotina: a chave do 2Captcha ou do Anti-Captcha, usuario:senha do DeathByCaptcha ou o token do webhook da empresa. O serviço e o endereço ficam no campo Captcha do editor. Nunca aparece no histórico nem no resultado.", "Optional. Only the secret part of the captcha chosen in the routine editor: the 2Captcha or Anti-Captcha key, DeathByCaptcha user:password or the company webhook token."),
+        secret("WEB_PROXY_PASSWORD", "Senha do Proxy", "Proxy Password", "Opcional. Sua senha no proxy da empresa, como você digita (sem códigos). O endereço e o usuário ficam no campo Proxy do editor da rotina. Nunca aparece no histórico nem no resultado.", "Optional. Your company proxy password, as typed; the address and user go in the Proxy field of the routine editor."),
     ],
     "custom_panels": [{
         "id": "estudio", "path": "panels/studio.html",

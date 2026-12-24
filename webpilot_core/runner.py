@@ -13,6 +13,7 @@ from nexstudio_skill import Run, SkillFailure
 
 from webpilot_core import captcha
 from webpilot_core.ai import choose
+from webpilot_core.routine_settings import with_routine
 from webpilot_core.actions import ACTIONS
 from webpilot_core.engines import Engine, FileOut, make_engine
 from webpilot_core.errors import PilotError
@@ -91,7 +92,8 @@ async def execute_routine(run: Run, engine_factory: Optional[EngineFactory] = No
         given = (run.input or {}).get("params") or []
         scope = Scope(params=resolve_params(artifact, given))
         ai = choose(run.call, options.get("ai_model"))
-        proxy = await proxy_from(run.call.secret)
+        secret = with_routine(options, run.call.secret)  # captcha and proxy: routine's settings + the person's secrets
+        proxy = await proxy_from(secret)
     except PilotError as exc:
         raise failure(exc) from None
     ignored = unknown_params(artifact, given)
@@ -103,7 +105,7 @@ async def execute_routine(run: Run, engine_factory: Optional[EngineFactory] = No
         await run.save_file(out.filename, out.data, out.mime_type)
 
     async def solver(image: bytes, service: str) -> Dict[str, str]:
-        return await captcha.solve(image, service, run.call.secret, sleep=run.sleep, model=ai)
+        return await captcha.solve(image, service, secret, sleep=run.sleep, model=ai)
 
     env = StepEnv(scope, save, run.sleep, run.check_cancelled, timeout_ms, solver)
     engine = engine_factory(engine_kind, options) if engine_factory else make_engine(engine_kind, options,

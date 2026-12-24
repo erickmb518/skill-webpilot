@@ -64,6 +64,7 @@
   }
   function fail(body) { say([body.what || body.message, body.why && "Por quê: " + body.why, body.fix && "Como corrigir: " + body.fix].filter(Boolean).join(" "), false); }
 
+  function pick(obj, keys) { const out = {}; for (const k of keys) if (obj[k]) out[k] = obj[k]; return out; }
   async function api(path, body) {
     const res = await fetch("studio/" + path, {method: body === undefined ? "GET" : "POST", signal: AbortSignal.timeout(15000),
       headers: {"Authorization": "Bearer " + token, "Content-Type": "application/json"},
@@ -389,7 +390,7 @@
     say("Abrindo o navegador…");
     const out = await api("open", {start_url: $("startUrl").value.trim(), steps: $("replay").checked ? item.steps : null,
       params: (item.params || []).map((p) => ({name: p.name, example: p.example || ""})), replay: $("replay").checked && !$("replayRow").hidden,
-      ai_model: (item.options || {}).ai_model || ""});
+      ai_model: (item.options || {}).ai_model || "", options: pick(item.options || {}, ["captcha_service", "captcha_webhook", "proxy_url"])});
     version = -1; if (streamAbort) streamAbort.abort(); apply(out); say(out.replay ? out.replay.message : "Estúdio aberto.");
   });
   $("goBtn").onclick = () => run(async () => { const out = await api("act", {action: "goto", url: $("addr").value.trim(), record: $("record").checked}); say(out.message); await refreshState(); });

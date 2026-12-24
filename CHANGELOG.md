@@ -1,5 +1,15 @@
 # Histórico de versões — Web Pilot
 
+## 0.9.4 — 2026-12-24
+
+- **Captcha e proxy no editor da rotina:** campo Captcha (Da Habilidade, Empresa (Webhook), 2Captcha, Anti-Captcha,
+  DeathByCaptcha, IA do nexStudio), Webhook (endereço, quando for o da empresa) e Proxy (endereço com o usuário), em
+  `options.captcha_service`, `options.captcha_webhook` e `options.proxy_url`.
+- **Segredos só com a parte secreta:** Chave do Captcha (a chave, `usuario:senha` do DeathByCaptcha ou o token do
+  webhook) e Senha do Proxy. A chave Proxy da Empresa saiu (o endereço é da rotina). Uma linha completa antiga
+  (`2captcha:CHAVE`) continua valendo em rotinas sem serviço escolhido; uma chave solta sem serviço é ignorada.
+- Mensagens de erro de captcha e proxy apontam o campo do editor e o de Segredos.
+
 ## 0.9.3 — 2026-12-24
 
 - **Nome só uma vez no editor:** o nexStudio já pede o nome do item; o campo Nome do plugin saiu do editor e o nome da

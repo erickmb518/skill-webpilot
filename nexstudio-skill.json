@@ -1,7 +1,7 @@
 {
   "contract_version": "1.5",
   "id": "web-pilot",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "platform_model": true,
   "name": {
     "pt-BR": "Web Pilot",
@@ -31,24 +31,12 @@
     {
       "name": "CAPTCHA",
       "label": {
-        "pt-BR": "Captcha",
-        "en": "Captcha"
+        "pt-BR": "Chave do Captcha",
+        "en": "Captcha Key"
       },
       "description": {
-        "pt-BR": "Opcional. Seu serviço de captcha, numa linha: webhook:https://endereco|token (token opcional), 2captcha:CHAVE, anticaptcha:CHAVE, deathbycaptcha:USUARIO:SENHA ou ia. Vazio usa o serviço configurado na habilidade. Nunca aparece no histórico nem no resultado.",
-        "en": "Optional. Your captcha service, one line: webhook:https://url|token, 2captcha:KEY, anticaptcha:KEY, deathbycaptcha:USER:PASSWORD or ia."
-      },
-      "required": false
-    },
-    {
-      "name": "WEB_PROXY",
-      "label": {
-        "pt-BR": "Proxy da Empresa",
-        "en": "Company Proxy"
-      },
-      "description": {
-        "pt-BR": "Opcional. Endereço do proxy da rede da sua empresa, com o seu usuário se ele pedir (http://joao.silva@proxy.empresa.com.br:3128), para sites que só aceitam essa rede.",
-        "en": "Optional. Your company network proxy (with your user if it asks), for sites that accept only that network."
+        "pt-BR": "Opcional. Só a parte secreta do captcha escolhido no editor da rotina: a chave do 2Captcha ou do Anti-Captcha, usuario:senha do DeathByCaptcha ou o token do webhook da empresa. O serviço e o endereço ficam no campo Captcha do editor. Nunca aparece no histórico nem no resultado.",
+        "en": "Optional. Only the secret part of the captcha chosen in the routine editor: the 2Captcha or Anti-Captcha key, DeathByCaptcha user:password or the company webhook token."
       },
       "required": false
     },
@@ -59,8 +47,8 @@
         "en": "Proxy Password"
       },
       "description": {
-        "pt-BR": "Opcional. Sua senha no proxy da empresa, como você digita (sem códigos). Nunca aparece no histórico nem no resultado.",
-        "en": "Optional. Your company proxy password, as typed; never shown."
+        "pt-BR": "Opcional. Sua senha no proxy da empresa, como você digita (sem códigos). O endereço e o usuário ficam no campo Proxy do editor da rotina. Nunca aparece no histórico nem no resultado.",
+        "en": "Optional. Your company proxy password, as typed; the address and user go in the Proxy field of the routine editor."
       },
       "required": false
     }
@@ -331,6 +319,29 @@
                 "description": "Variável de Extrair Lista/Tabela mostrada como tabela principal (vazio = a última).",
                 "maxLength": 32
               },
+              "captcha_service": {
+                "type": "string",
+                "description": "Serviço de captcha da rotina (a parte secreta fica em Segredos > Chave do Captcha); vazio = o da habilidade.",
+                "enum": [
+                  "",
+                  "webhook",
+                  "2captcha",
+                  "anticaptcha",
+                  "deathbycaptcha",
+                  "ia"
+                ],
+                "default": ""
+              },
+              "captcha_webhook": {
+                "type": "string",
+                "description": "Endereço público do webhook de captcha da empresa (o token, se houver, fica em Segredos).",
+                "maxLength": 500
+              },
+              "proxy_url": {
+                "type": "string",
+                "description": "Proxy da empresa, com o usuário se ele pedir (http://usuario@proxy:3128); a senha fica em Segredos > Senha do Proxy.",
+                "maxLength": 500
+              },
               "ai_model": {
                 "type": "string",
                 "description": "Modelo de IA usado pela rotina (captcha pela IA e sugestão de passos); vazio = o padrão do nexStudio.",
@@ -547,6 +558,82 @@
                       }
                     ],
                     "help": "Usado no captcha pela IA e na sugestão de passos, no Estúdio e nas execuções. Padrão do nexStudio segue o modelo escolhido em Sistema."
+                  }
+                },
+                {
+                  "width": 6,
+                  "component": "select",
+                  "source": "artifact.options.captcha_service",
+                  "label": {
+                    "pt-BR": "Captcha",
+                    "en": "Captcha"
+                  },
+                  "props": {
+                    "options": [
+                      {
+                        "value": "",
+                        "label": "Da Habilidade"
+                      },
+                      {
+                        "value": "webhook",
+                        "label": "Empresa (Webhook)"
+                      },
+                      {
+                        "value": "2captcha",
+                        "label": "2Captcha"
+                      },
+                      {
+                        "value": "anticaptcha",
+                        "label": "Anti-Captcha"
+                      },
+                      {
+                        "value": "deathbycaptcha",
+                        "label": "DeathByCaptcha"
+                      },
+                      {
+                        "value": "ia",
+                        "label": "IA do nexStudio"
+                      }
+                    ],
+                    "help": "Serviço que lê as imagens de captcha. A parte secreta (chave do 2Captcha ou Anti-Captcha, usuario:senha do DeathByCaptcha, token do webhook) vai em Segredos > Chave do Captcha, nunca aqui."
+                  }
+                }
+              ]
+            },
+            {
+              "columns": [
+                {
+                  "width": 12,
+                  "component": "text",
+                  "source": "artifact.options.captcha_webhook",
+                  "label": {
+                    "pt-BR": "Webhook",
+                    "en": "Webhook"
+                  },
+                  "props": {
+                    "placeholder": "https://n8n.suaempresa.com.br/webhook/captcha",
+                    "help": "Endereço público do serviço de captcha da empresa. O token, se houver, vai em Segredos > Chave do Captcha."
+                  },
+                  "visible_if": {
+                    "source": "artifact.options.captcha_service",
+                    "equals": "webhook"
+                  }
+                }
+              ]
+            },
+            {
+              "columns": [
+                {
+                  "width": 12,
+                  "component": "text",
+                  "source": "artifact.options.proxy_url",
+                  "label": {
+                    "pt-BR": "Proxy",
+                    "en": "Proxy"
+                  },
+                  "props": {
+                    "placeholder": "http://joao.silva@proxy.suaempresa.com.br:3128",
+                    "help": "Opcional. Proxy da rede da empresa, com o seu usuário se ele pedir, para sites que só aceitam essa rede. A senha vai em Segredos > Senha do Proxy, nunca aqui."
                   }
                 }
               ]

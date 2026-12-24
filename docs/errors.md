@@ -11,13 +11,13 @@ Como corrigir: use um endereço público da internet (`https://...`).
 
 ## INVALID_PROXY
 
-A chave `WEB_PROXY` não tem o formato de um proxy: só `http://` e `https://`, com porta entre 1 e 65535 e sem
+O campo Proxy da rotina não tem o formato de um proxy: só `http://` e `https://`, com porta entre 1 e 65535 e sem
 caminho. A mensagem nunca repete o valor, porque ele pode ter a senha.
 
 Também acontece com Senha do Proxy sem o endereço, ou sem o usuário no endereço.
 
-Como corrigir: em Proxy da Empresa escreva `http://usuario@proxy.suaempresa.com.br:3128` (usuário só se o proxy
-pedir) e a senha em Senha do Proxy, como você digita; ou apague as chaves para navegar sem proxy.
+Como corrigir: no campo Proxy do editor escreva `http://usuario@proxy.suaempresa.com.br:3128` (usuário só se o proxy
+pedir) e a senha em Segredos > Senha do Proxy, como você digita; ou apague o campo e a senha para navegar sem proxy.
 
 ## PROXY_NOT_ALLOWED
 
@@ -40,7 +40,7 @@ O site respondeu 401, 403 ou 429 ao navegador do Web Pilot: ele bloqueia acessos
 do servidor (proteções como Akamai e Cloudflare fazem isso com endereços de datacenter). No seu navegador a página
 pode abrir normalmente. O Web Pilot não contorna esses bloqueios.
 
-Como corrigir: se o site aceita a rede da sua empresa, configure a chave `WEB_PROXY` com o proxy da empresa;
+Como corrigir: se o site aceita a rede da sua empresa, preencha o campo Proxy da rotina com o proxy da empresa;
 senão, peça ao responsável pelo site que libere o acesso automatizado a partir do servidor do plugin.
 
 ## SITE_UNREACHABLE
@@ -167,10 +167,11 @@ Como corrigir: escreva o objetivo com mais detalhes (o que abrir, o que preenche
 ## Erros do Estúdio
 
 ## CAPTCHA_NOT_CONFIGURED
-O passo Resolver Captcha usa um serviço que nem a sua chave Captcha nem a habilidade configuraram, ou a sua chave
-Captcha está incompleta.
-Como corrigir: cadastre o seu serviço em Captcha (Minha Chave), por exemplo `2captcha:SUACHAVE`, peça a quem hospeda a
-habilidade para configurá-lo (docs/overview.md, Captcha) ou escolha no passo o serviço `ia`.
+O passo Resolver Captcha usa um serviço que nem a rotina nem a habilidade configuraram, ou falta a parte secreta
+(Segredos > Chave do Captcha) ou o endereço do webhook.
+Como corrigir: escolha o serviço no campo Captcha do editor e escreva a parte secreta em Segredos > Chave do Captcha
+(por exemplo a chave do 2Captcha), peça a quem hospeda a habilidade para configurá-lo (docs/overview.md, Captcha) ou
+escolha IA do nexStudio.
 
 ## CAPTCHA_IMAGE_NOT_FOUND
 Em Gravar Como Captcha, o Estúdio não achou a imagem do captcha perto do campo (procura uma imagem com "captcha" no

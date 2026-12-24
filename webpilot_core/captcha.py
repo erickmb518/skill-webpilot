@@ -2,7 +2,8 @@
 """
 webpilot_core/captcha.py - Reads the text of an image captcha through the service the routine chose.
 
-The credential of a service comes from the person's own ``CAPTCHA`` key (one line, ``service:credential``) or from
+The credential of a service comes from the person's own ``CAPTCHA`` line (``service:credential``, joined by
+``routine_settings.with_routine`` from the routine's service and the person's secret part) or from
 the plugin host's environment variables; credentials are never logged nor returned. Services:
 
 - ``webhook``: the company's own service, n8n style: ``POST {"imagem_base64": ...}`` with ``Authorization: Bearer``,
@@ -78,14 +79,15 @@ def person_key(value: str) -> Optional[Tuple[str, Creds]]:
         user, _, password = rest.partition(":")
         creds = {"username": user.strip(), "password": password}
     elif name != "ia":
-        raise PilotError("CAPTCHA_SERVICE_UNKNOWN", f"A sua chave Captcha aponta o serviço '{name[:40]}', que não existe.",
-                         "O começo da chave diz qual serviço usar e não é um dos conhecidos.",
-                         "Escreva em Captcha (Minha Chave) webhook:https://...|token, 2captcha:chave, "
-                         "anticaptcha:chave, deathbycaptcha:usuario:senha ou ia.")
+        raise PilotError("CAPTCHA_SERVICE_UNKNOWN", f"O serviço de captcha '{name[:40]}' não existe.",
+                         "O serviço escolhido não é um dos conhecidos.",
+                         "Escolha o serviço no campo Captcha, no editor da rotina, e deixe em Segredos só a parte "
+                         "secreta (Chave do Captcha).")
     if name != "ia" and not all(v for k, v in creds.items() if k != "token"):
         raise PilotError("CAPTCHA_NOT_CONFIGURED", f"A sua chave Captcha do {NAMES[name]} está incompleta.",
-                         "Falta o endereço, a chave, o usuário ou a senha depois do nome do serviço.",
-                         "Confira o formato em Captcha (Minha Chave), por exemplo 2captcha:SUACHAVE.")
+                         "Falta o endereço do webhook (editor da rotina) ou a parte secreta (Segredos).",
+                         "No editor da rotina confira o serviço em Captcha e, no Webhook, o endereço; em Segredos > "
+                         "Chave do Captcha escreva a chave (no DeathByCaptcha, usuario:senha).")
     return name, creds
 
 
@@ -117,9 +119,9 @@ def not_configured(name: str) -> PilotError:
     what = "Nenhum serviço de captcha foi configurado." if name == "padrao" else \
         f"O serviço de captcha {NAMES.get(name, name)} não foi configurado."
     return PilotError("CAPTCHA_NOT_CONFIGURED", what,
-                      "Nem a sua chave Captcha nem a configuração da habilidade trazem esse serviço.",
-                      "Cadastre o seu serviço em Captcha (Minha Chave), por exemplo 2captcha:SUACHAVE, peça a quem "
-                      "hospeda a habilidade para configurá-lo ou escolha no passo o serviço ia.")
+                      "Nem a rotina nem a configuração da habilidade trazem esse serviço.",
+                      "Escolha o serviço no campo Captcha, no editor da rotina, e preencha a parte secreta em "
+                      "Segredos > Chave do Captcha; ou escolha IA do nexStudio (ia).")
 
 
 def _failed(name: str, why: str) -> PilotError:
@@ -192,7 +194,7 @@ async def _ia(image: str, model: Any, transport: Any) -> str:
                          "Ele usa a IA do nexStudio, que não veio neste pedido (nexStudio sem a IA da plataforma, ou "
                          "painel de habilidade que não foi instalada do GitHub).",
                          "Escolha no passo outro serviço (o da empresa, 2Captcha, Anti-Captcha ou DeathByCaptcha) "
-                         "ou cadastre o seu em Captcha (Minha Chave).") from None
+                         "no campo Captcha do editor da rotina.") from None
     turn = await converse(cfg, "Você lê o texto de imagens de captcha.",
                           [{"role": "user", "image": image, "text": "Qual é o texto desta imagem de captcha? Responda "
                             "só com os caracteres, sem espaços nem explicação."}], transport=transport)

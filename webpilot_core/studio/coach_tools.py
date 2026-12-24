@@ -45,12 +45,16 @@ def register(skill: Any) -> None:
             description="Passos atuais da rotina, para continuar de onde ela para (opcional).")] = None,
         params: Annotated[Optional[List[ParamValue]], Field(description="Valores de exemplo dos parâmetros.")] = None,
         replay_steps: Annotated[bool, Field(description="Reproduzir os passos ao abrir (com os valores de exemplo).")] = True,
+        options: Annotated[Optional[Dict[str, Any]], Field(
+            description="options da rotina (captcha_service, captcha_webhook, proxy_url, ai_model), para usar o "
+                        "captcha, o proxy e o modelo dela.")] = None,
     ) -> Dict[str, Any]:
         """Abre o Estúdio ao vivo (navegador que a pessoa acompanha no painel Estúdio) no endereço, para montar a rotina junto."""
         try:
             values = {p.name: p.value for p in params or []}
             result = await open_studio(_key(), start_url, steps=steps, values=values, secret=_secret,
-                                       do_replay=replay_steps)
+                                       do_replay=replay_steps, options=options,
+                                       ai_model=str((options or {}).get("ai_model") or ""))
         except PilotError as exc:
             return error_body(exc)
         replayed = (result.get("replay") or {}).get("message", "")

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-webpilot_core/proxy.py - Company proxy for the navigation, from the person's key ``WEB_PROXY``.
+webpilot_core/proxy.py - Company proxy for the navigation: ``WEB_PROXY`` is the routine's ``options.proxy_url``.
 
 Some sites accept only the company's network. With ``WEB_PROXY`` set (``http://proxy.company:3128``), both engines
 leave through that proxy; without it nothing changes. The proxy user goes in the address (``http://joao@host:port``;
@@ -60,9 +60,9 @@ class Proxy:
 
 
 def _invalid(why: str) -> PilotError:
-    return PilotError("INVALID_PROXY", "O proxy configurado em WEB_PROXY não é válido.", why,
-                      "Em Proxy da Empresa escreva http://usuario@proxy.suaempresa.com.br:3128 (usuário só se o proxy "
-                      "pedir) e a senha no campo Senha do Proxy, como você digita.")
+    return PilotError("INVALID_PROXY", "O proxy da rotina não é válido.", why,
+                      "No campo Proxy do editor escreva http://usuario@proxy.suaempresa.com.br:3128 (usuário só se o proxy "
+                      "pedir) e a senha em Segredos > Senha do Proxy, como você digita.")
 
 
 def parse_proxy(value: str) -> Optional[Proxy]:
@@ -132,7 +132,7 @@ async def proxy_from(secret: Optional[Callable[[str], str]], check: Callable[[Pr
     password = read(PASSWORD_SECRET)
     if proxy is None:
         if password:
-            raise _invalid("Há senha do proxy, mas falta o endereço do proxy em Proxy da Empresa.")
+            raise _invalid("Há Senha do Proxy em Segredos, mas falta o endereço no campo Proxy do editor da rotina.")
         return None
     if password:
         if not proxy.username:
@@ -147,5 +147,5 @@ def proxy_failure(proxy: Proxy, detail: str) -> PilotError:
     return PilotError("PROXY_FAILED", f"A navegação não passou pelo proxy {proxy.label}.",
                       f"O proxy não respondeu ou recusou a conexão ({detail}).",
                       "Confira se o proxy está no ar e se o usuário no endereço e a Senha do Proxy estão certos. Para "
-                      "navegar sem proxy, apague a chave Proxy da Empresa: o Web Pilot não acessa sem ele por conta "
+                      "navegar sem proxy, apague o campo Proxy do editor da rotina: o Web Pilot não acessa sem ele por conta "
                       "própria.")

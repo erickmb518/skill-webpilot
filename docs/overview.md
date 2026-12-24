@@ -65,7 +65,7 @@ Um passo marcado como **Opcional** que falha fica registrado como pulado e a rot
   rede privada ou da própria máquina são recusados (`URL_NOT_ALLOWED`). No Navegador, pedidos da página a endereços
   internos são cortados.
 - No Navegador a conferência vale para cada requisição da página, inclusive redirecionamentos e WebSockets.
-- O seu login do site (Minha Chave) nunca aparece no histórico, no registro dos passos nem no resultado.
+- O login do site (parâmetros com nome de senha) e os Segredos nunca aparecem no histórico, no registro dos passos nem no resultado.
 - O texto das páginas é dado coletado, nunca instrução para o Coach ou para a IA.
 - A habilidade não guarda nada: rotinas, execuções e arquivos ficam no nexStudio.
 
@@ -119,17 +119,20 @@ Cada passo escolhe o serviço no campo `service`:
 
 | Serviço | Como é configurado |
 |---|---|
-| `padrao` | O da chave Captcha da pessoa; sem ela, o que a habilidade definiu em `CAPTCHA_SERVICE` ou, sem ele, o primeiro configurado (empresa, 2Captcha, Anti-Captcha, DeathByCaptcha) |
+| `padrao` | O do campo Captcha da rotina (com a parte secreta em Segredos); sem ela, o que a habilidade definiu em `CAPTCHA_SERVICE` ou, sem ele, o primeiro configurado (empresa, 2Captcha, Anti-Captcha, DeathByCaptcha) |
 | `webhook` | Serviço da empresa, como o do n8n: `CAPTCHA_WEBHOOK_URL` e `CAPTCHA_WEBHOOK_TOKEN`. Recebe `POST {"imagem_base64": ...}` com `Authorization: Bearer <token>` e devolve `{"texto": ...}` |
 | `2captcha` | `TWOCAPTCHA_KEY` |
 | `anticaptcha` | `ANTICAPTCHA_KEY` |
 | `deathbycaptcha` | `DBC_USERNAME` e `DBC_PASSWORD` |
 | `ia` | Nada a configurar: usa a IA do nexStudio, nas execuções, no Estúdio e pelo Coach |
 
-Cada pessoa pode cadastrar o próprio serviço na chave **Captcha** (Minha Chave), numa linha:
-`webhook:https://endereco|token` (token opcional), `2captcha:CHAVE`, `anticaptcha:CHAVE`,
-`deathbycaptcha:USUARIO:SENHA` ou `ia`. Com a chave, `padrao` usa o serviço dela, e um passo que nomeia esse serviço
-usa a credencial dela; endereço de webhook cadastrado por pessoa precisa ser público. Sem a chave, valem os serviços
+A rotina escolhe o serviço no campo **Captcha** do editor (Da Habilidade, Empresa (Webhook), 2Captcha, Anti-Captcha,
+DeathByCaptcha ou IA do nexStudio) e, no webhook, o endereço no campo **Webhook**. A parte secreta nunca fica na
+rotina: cada pessoa a escreve em **Segredos > Chave do Captcha** (a chave do 2Captcha ou Anti-Captcha,
+`usuario:senha` do DeathByCaptcha ou o token do webhook, opcional). Com o serviço escolhido, `padrao` usa esse serviço,
+e um passo que nomeia esse serviço usa a parte secreta da pessoa; endereço de webhook informado na rotina precisa ser
+público. Rotinas sem serviço escolhido ainda aceitam em Segredos uma linha completa antiga (`2captcha:CHAVE`). Sem
+serviço na rotina, valem os serviços
 configurados por quem hospeda a habilidade, em variáveis de ambiente (nunca em arquivo do repositório), para todas as
 pessoas. Serviço não configurado ou que falha é erro (`CAPTCHA_NOT_CONFIGURED`,
 `CAPTCHA_FAILED`): nenhum outro serviço é tentado no lugar. Para tentar de novo quando o site troca a imagem, marque o
@@ -144,12 +147,11 @@ bash dev/rodar_local.sh
 
 ## Proxy da empresa
 
-Alguns sites só aceitam acessos vindos da rede da empresa. Com a chave pessoal **Proxy da Empresa** (`WEB_PROXY`,
-por exemplo `http://proxy.empresa.com.br:3128`), toda a navegação passa por esse proxy: execuções, Estúdio e as
-ferramentas de inspeção, nos dois motores. Sem a chave, nada muda. Se o proxy pede login, ponha o usuário no
-endereço (`http://joao.silva@proxy.empresa.com.br:3128`) e a senha em **Senha do Proxy** (`WEB_PROXY_PASSWORD`),
-como você digita, sem códigos. O nexStudio aceita até cinco chaves pessoais por plugin, por isso o usuário não tem
-campo próprio.
+Alguns sites só aceitam acessos vindos da rede da empresa. Com o campo **Proxy** do editor da rotina
+(`options.proxy_url`, por exemplo `http://proxy.empresa.com.br:3128`), a navegação da rotina passa por esse proxy:
+execuções e Estúdio, nos dois motores. Sem o campo, nada muda. Se o proxy pede login, ponha o usuário no endereço
+(`http://joao.silva@proxy.empresa.com.br:3128`) e a senha em **Segredos > Senha do Proxy** (`WEB_PROXY_PASSWORD`),
+como você digita, sem códigos. A senha nunca fica na rotina.
 
 - O proxy precisa ser um endereço público, e usuário e senha nunca aparecem em mensagens, histórico ou resultado.
 - Se o proxy falhar, a execução para com o erro `PROXY_FAILED`. O Web Pilot não tenta o acesso direto.

@@ -31,6 +31,7 @@ class OpenBody(BaseModel):
     replay: bool = False
     viewport: str = "desktop"
     ai_model: str = Field(default="", max_length=40)
+    options: Dict[str, Any] = Field(default_factory=dict, description="options da rotina (captcha e proxy).")
 
 
 class PickBody(BaseModel):
@@ -93,7 +94,8 @@ def register(skill: Any) -> None:
             body = OpenBody.model_validate(await _body(request))
             return JSONResponse(await open_studio(key_of(ctx), body.start_url, steps=body.steps, declared=body.params,
                                                   secret=ctx.secret, do_replay=body.replay, viewport=body.viewport,
-                                                  model=ctx, ai_model=body.ai_model))
+                                                  model=ctx, ai_model=body.ai_model,
+                                                  options=body.options))
         except ValidationError as exc:
             return _invalid(exc)
         except PilotError as exc:
