@@ -155,3 +155,33 @@ CAPTCHA_NEAR = "(field) => {" + _HELPERS + r"""
   const found = named[0] || near[0];
   return found ? cssPath(found) : null;
 }"""
+
+HIGHLIGHT_ID = "__webpilot_highlight"
+CLEAR_HIGHLIGHT = f"() => {{ const o = document.getElementById('{HIGHLIGHT_ID}'); if (o) o.remove(); }}"
+HIGHLIGHT = "([selector, label]) => {" + f"""
+  const old = document.getElementById('{HIGHLIGHT_ID}'); if (old) old.remove();
+  let found = [];
+  try {{ found = [...document.querySelectorAll(selector)].slice(0, 60); }} catch (e) {{ return 0; }}
+  if (!found.length) return 0;
+  const layer = document.createElement('div'); layer.id = '{HIGHLIGHT_ID}';
+  layer.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;z-index:2147483647;pointer-events:none';
+  found.forEach((el, i) => {{
+    const r = el.getBoundingClientRect(); if (!r.width && !r.height) return;
+    const box = document.createElement('div');
+    box.style.cssText = `position:absolute;left:${{r.left + scrollX - 2}}px;top:${{r.top + scrollY - 2}}px;` +
+      `width:${{r.width + 4}}px;height:${{r.height + 4}}px;outline:3px solid #f59e0b;background:rgba(245,158,11,.18);` +
+      'border-radius:3px;transition:opacity .4s';
+    if (i === 0) {{
+      const tag = document.createElement('div'); tag.textContent = label;
+      tag.style.cssText = 'position:absolute;left:0;top:-22px;background:#f59e0b;color:#1c1917;font:600 12px sans-serif;' +
+        'padding:2px 6px;border-radius:3px;white-space:nowrap';
+      box.appendChild(tag);
+    }}
+    layer.appendChild(box);
+  }});
+  document.body.appendChild(layer);
+  found[0].scrollIntoView({{block: 'center', behavior: 'instant'}});
+  setTimeout(() => {{ layer.style.opacity = '0'; layer.style.transition = 'opacity .6s'; }}, 3500);
+  setTimeout(() => layer.remove(), 4200);
+  return found.length;
+}}"""

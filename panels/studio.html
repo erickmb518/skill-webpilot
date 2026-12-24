@@ -34,6 +34,13 @@
   .step { display:flex; gap:4px; align-items:flex-start; padding:5px 0; border-bottom:1px solid var(--s2); }
   .step .t { flex:1; min-width:0; } .step small { display:block; color:var(--mu); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .step button { padding:2px 7px; }
+  button.working { opacity:.7; cursor:progress; } button.working::after { content:" …"; }
+  button.done { background:var(--ok, #16a34a) !important; color:#fff !important; transition:background .3s; }
+  .mode-next #nextBtn { background:var(--ac); color:#1c1917; outline:2px solid var(--ac); }
+  @keyframes pulse { from { box-shadow:0 0 0 3px var(--ac); } to { box-shadow:0 0 0 0 transparent; } }
+  .msg.pulse, #preview.pulse, #extractStep.pulse { animation:pulse .9s ease-out; }
+  @keyframes newstep { from { background:rgba(245,158,11,.35); } to { background:transparent; } }
+  .step.new { animation:newstep 2.5s ease-out; }
   .msg { padding:8px 10px; border-radius:6px; margin:0 8px; font-size:12px; }
   .msg.err { background:#3b1d1d; color:#fecaca; } .msg.ok { background:#1d2b20; color:#bbf7d0; } .msg:empty { display:none; }
   .row { display:flex; gap:6px; align-items:center; margin-top:6px; } .row > input { flex:1; min-width:0; }

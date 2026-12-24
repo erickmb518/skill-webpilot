@@ -2,7 +2,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   let token = "", data = {}, editable = false, mode = "navigate", info = null, version = -1, busy = false, frameBusy = false;
-  let lastNotice = "", markingNext = false, steps = [], params = [];
+  let lastNotice = "", markingNext = false, steps = [], params = [], shownSteps = 0;
   let vw = 1366, vh = 900, seq = -1, lastBmp = null, unsent = 0, inflight = 0, awaiting = [], wheelSending = false;
   let inputs = Promise.resolve();
   const enqueue = (fn) => { inputs = inputs.then(fn).catch(() => {}); return inputs; };  // clicks and keys in order, none dropped
@@ -50,6 +50,17 @@
   const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
   function say(text, ok = true) {  // the start screen has its own line: an error opening the studio must show there
     for (const id of ["msg", "startMsg"]) { $(id).className = "msg " + (ok ? "ok" : "err"); $(id).textContent = text || ""; }
+    if (text) pulse($("msg"));  // the same message twice still shows that something happened
+  }
+  function pulse(el) { el.classList.remove("pulse"); void el.offsetWidth; el.classList.add("pulse"); }
+  async function working(btn, fn) {  // the button shows it is busy, then a check mark when it worked
+    btn.classList.add("working"); btn.disabled = true;
+    const label = btn.textContent;
+    try {
+      await fn();
+      btn.classList.add("done"); btn.textContent = "✓ " + label;
+      setTimeout(() => { btn.classList.remove("done"); btn.textContent = label; }, 1400);
+    } finally { btn.classList.remove("working"); btn.disabled = false; }
   }
   function fail(body) { say([body.what || body.message, body.why && "Por quê: " + body.why, body.fix && "Como corrigir: " + body.fix].filter(Boolean).join(" "), false); }
 
@@ -91,10 +102,13 @@
   async function refreshState() { if (!token) return; try { apply(await api("state")); } catch (e) {} }
   function renderSteps() {
     $("stepsTitle").textContent = `Passos Gravados (${steps.length})`;
+    const grew = steps.length > shownSteps; shownSteps = steps.length;
     $("steps").innerHTML = steps.map((s, i) => `<div class="step"><div class="t">${i + 1}. ${esc(s.title || s.action)}
       <small>${esc(s.selector || s.url || s.key || (s.fields || []).join(", ") || s.value || "")}</small></div>
       <button data-up="${i}" title="Subir">↑</button><button data-del="${i}" title="Remover">×</button></div>`).join("")
       || '<small style="color:var(--mu)">Clique na tela para gravar passos.</small>';
+    const last = $("steps").lastElementChild;
+    if (grew && last && last.classList.contains("step")) { last.classList.add("new"); last.scrollIntoView({block: "nearest"}); }
   }
   $("steps").onclick = (ev) => {
     const up = ev.target.dataset.up, del = ev.target.dataset.del;
@@ -222,7 +236,8 @@
       markingNext = false; document.body.classList.remove("mode-next");
       const found = await api("next", p);
       const step = readStep(); step.next_selector = found.selector; step.max_pages = step.max_pages || 5;
-      $("extractStep").value = JSON.stringify(step, null, 2); say(found.message + " Teste e adicione."); return;
+      $("extractStep").value = JSON.stringify(step, null, 2); pulse($("extractStep"));
+      say(found.message + " Anotado no passo (next_selector); a troca de página só acontece quando a rotina roda. Teste e adicione."); return;
     }
     if (mode === "extract") {
       const out = await api("pick", p);
@@ -351,9 +366,18 @@
     $("preview").innerHTML = `<small style="color:var(--mu)">${out.count} resultado(s) nesta página</small><table><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr>` +
       rows.map((r) => `<tr>${cols.map((c) => `<td title="${esc(r && r[c])}">${esc(r && typeof r === "object" ? r[c] : r)}</td>`).join("")}</tr>`).join("") + "</table>";
   }
-  $("testBtn").onclick = () => run(async () => { const out = await api("extract", {step: readStep()}); renderPreview(out); say(out.message); });
-  $("addBtn").onclick = () => run(async () => { const out = await api("extract", {step: readStep(), add: true}); renderPreview(out); say(out.message); await refreshState(); });
-  $("nextBtn").onclick = () => { markingNext = true; document.body.classList.add("mode-next"); say("Clique no botão de próxima página da lista."); };
+  $("testBtn").onclick = () => run(() => working($("testBtn"), async () => {
+    const out = await api("extract", {step: readStep()}); renderPreview(out); pulse($("preview"));
+    say(out.message + " Os itens lidos ficam marcados na tela por alguns segundos.");
+  }));
+  $("addBtn").onclick = () => run(() => working($("addBtn"), async () => {
+    const out = await api("extract", {step: readStep(), add: true}); renderPreview(out); pulse($("preview"));
+    say(out.message + " Veja o passo novo em Passos Gravados."); await refreshState();
+  }));
+  $("nextBtn").onclick = () => {  // toggles: clicking again gives up marking
+    markingNext = !markingNext; document.body.classList.toggle("mode-next", markingNext);
+    say(markingNext ? "Agora clique, na tela, no botão de próxima página da lista." : "Marcar Próxima cancelado.");
+  };
 
   document.querySelectorAll(".seg button").forEach((b) => b.onclick = () => {
     mode = b.dataset.mode; document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-pressed", x === b));

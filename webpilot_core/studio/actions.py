@@ -332,6 +332,18 @@ async def pick(session: StudioSession, x: int, y: int) -> Dict[str, Any]:
     return await try_extract(session, proposal(picked))
 
 
+async def _highlight(session: StudioSession, step: Dict[str, Any], label: str) -> None:
+    """Mark on the live page what the step read (it fades after 4 s); a selector the page can't use marks nothing."""
+    selector = str(step.get("selector") or ("table" if step.get("action") == "extract_table" else ""))
+    if not selector or selector.startswith(("text=", "xpath=", "//")):
+        return
+    try:
+        await session.page.evaluate(page_js.HIGHLIGHT, [selector, label])
+        session.engine._changed()
+    except Exception:  # noqa: BLE001 - only a visual mark: the result was already shown
+        return
+
+
 def _solver(session: StudioSession) -> Any:
     """Captcha solving with the keys of the person who opened the studio (for the ia service)."""
     async def solve(image: bytes, service: str) -> Dict[str, str]:
@@ -352,6 +364,7 @@ async def try_extract(session: StudioSession, step: Dict[str, Any], add: bool = 
     scope = Scope()
     env = StepEnv(scope, _no_files, asyncio.sleep, _never_cancelled, TIMEOUT_MS, _solver(session))
     async with session.lock:
+        await session.page.evaluate(page_js.CLEAR_HIGHLIGHT)  # an old frame must never be read as page data
         detail = await run_step(session.engine, trial, env)
     value = scope.vars.get(str(step.get("save_as") or ""))
     rows = value if isinstance(value, list) else None
@@ -360,6 +373,7 @@ async def try_extract(session: StudioSession, step: Dict[str, Any], add: bool = 
     if add:
         added = session.add_step(dict(step))
     count = len(rows) if rows is not None else (1 if value not in (None, "") else 0)
+    await _highlight(session, step, f"{'Adicionado' if add else 'Testado'}: {count} resultado(s)")
     return {"ok": True, "step": step, "preview": preview, "count": count, "detail": detail, "added_at": added,
             "message": f"O passo dá {count} resultado(s) nesta página." + (" Adicionado à rotina." if add else "")}
 

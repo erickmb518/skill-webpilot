@@ -2,6 +2,11 @@
 
 ## 0.8.0 — 2026-12-23
 
+- **Estúdio, sinais visuais:** Testar e Adicionar marcam na tela, por alguns segundos, os elementos que o passo leu
+  (moldura laranja com a contagem); os botões mostram que estão trabalhando e um ✓ quando terminam; a mensagem pisca a
+  cada resposta; o passo novo pisca em Passos Gravados; Marcar Próxima fica aceso enquanto espera o clique (clicar de
+  novo cancela).
+
 - **Estúdio:** em Gravar Como Parâmetro, o parâmetro é escolhido numa lista com os Parâmetros de Entrada da rotina
   (ou Novo Parâmetro…); vazio, o valor digitado é o exemplo do parâmetro. Corrige a lista de sugestões que não
   aparecia.

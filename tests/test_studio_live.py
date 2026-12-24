@@ -139,3 +139,24 @@ def test_masked_field_gets_the_value_key_by_key() -> None:
         await store.close(key)
 
     asyncio.run(scenario())
+
+
+def test_try_extract_marks_what_it_read_and_never_reads_the_mark() -> None:
+    from webpilot_core.studio import actions
+    from webpilot_core.studio.service import open_studio
+    from webpilot_core.studio.session import store
+    page = "<html><body><table><tr><td>Produto</td><td>Valor</td></tr><tr><td>Cartão</td><td>368,34</td></tr></table></body></html>"
+
+    async def scenario() -> None:
+        key = ("teste", "destaque")
+        await open_studio(key, data_url(page))
+        session = await store.get(key)
+        step = {"action": "extract_table", "selector": "table", "save_as": "margem"}
+        first = await actions.try_extract(session, step)
+        marks = await session.page.evaluate("[...document.querySelectorAll('#__webpilot_highlight > div')].map((e) => e.outerHTML.slice(0, 300))")
+        assert len(marks) == 1 and "Testado: " in await session.page.inner_text("#__webpilot_highlight")
+        again = await actions.try_extract(session, {"action": "extract_text", "selector": "body", "save_as": "t"})
+        assert first["count"] >= 1 and "Testado" not in str(again["preview"])
+        await store.close(key)
+
+    asyncio.run(scenario())
