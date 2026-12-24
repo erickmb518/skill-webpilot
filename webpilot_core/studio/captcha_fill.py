@@ -6,10 +6,9 @@ types the answer and records two steps (Resolver Captcha + Preencher with ``{{va
 from typing import Any, Dict, List
 
 from webpilot_core import captcha
-from webpilot_core.ai import CurrentCall
 from webpilot_core.errors import PilotError
 from webpilot_core.studio import page_js
-from webpilot_core.studio.session import StudioSession
+from webpilot_core.studio.session import StudioSession, model_of
 from webpilot_core.validation import validate_routine
 
 SAVE_AS = "captcha"
@@ -30,7 +29,7 @@ async def fill_captcha(session: StudioSession, field: str, timeout_ms: int, reco
                          "O Estúdio procura uma imagem com 'captcha' no nome ou ao lado do campo, no mesmo formulário.",
                          "Use Extrair e clique na imagem do captcha para criar o passo Resolver Captcha.")
     picture = await session.engine.element_image(image, timeout_ms)
-    answer = await captcha.solve(picture, "padrao", session.secret, model=CurrentCall())
+    answer = await captcha.solve(picture, "padrao", session.secret, model=model_of(session))
     await session.engine.fill(field, answer["text"], timeout_ms)
     steps: List[Dict[str, Any]] = [
         {"action": "solve_captcha", "title": "Resolver Captcha", "selector": image, "service": "padrao",

@@ -34,6 +34,7 @@ class StudioSession:
     params: Set[str] = field(default_factory=set)
     examples: Dict[str, str] = field(default_factory=dict)
     secret: Callable[[str], str] = field(default=lambda _n: "", repr=False)
+    model: Any = field(default=None, repr=False)  # nexStudio's AI of the last panel request (``model_url``/``token``)
     elements: List[Dict[str, Any]] = field(default_factory=list)
     version: int = 0
     notice: str = ""
@@ -144,3 +145,18 @@ class StudioStore:
 
 
 store = StudioStore()
+
+
+def model_of(session: StudioSession) -> Any:
+    """
+    nexStudio's AI for a studio action: the current tool call's (Coach), else the last panel request's.
+
+    @pattern Resolver
+    @governedBy AGENTS.md#segurança
+    @preExecution ``session`` open; panel requests refresh ``session.model`` (each brings a 5-minute token).
+    @postExecution Something with ``model_url`` and ``model_token`` (empty ones give ``AI_NOT_AVAILABLE``).
+    """
+    from webpilot_core.ai import CurrentCall
+
+    current = CurrentCall()
+    return current if current.model_token else session.model

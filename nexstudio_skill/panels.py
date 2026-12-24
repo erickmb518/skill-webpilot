@@ -15,6 +15,7 @@ from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, Response
 
 from .auth import PanelContext, TokenRefused, verify_panel
+from .contract.tools import HEADER_MODEL_TOKEN, HEADER_MODEL_URL
 
 PanelHandler = Callable[[Request, PanelContext], Awaitable[Any]]
 
@@ -58,7 +59,9 @@ def panel_api(skill: Any, path: str, methods: List[str]) -> Callable[[PanelHandl
                 return Response(status_code=204, headers=CORS_HEADERS)
             try:
                 ctx = await verify_panel(skill.keys, skill.manifest.id, request.headers.get("authorization", ""),
-                                         request.headers.get("x-user-secrets", ""))
+                                         request.headers.get("x-user-secrets", ""),
+                                         request.headers.get(HEADER_MODEL_URL.lower(), ""),
+                                         request.headers.get(HEADER_MODEL_TOKEN.lower(), ""))
             except TokenRefused as exc:
                 return _refused(str(exc))
             result = await handler(request, ctx)

@@ -1,5 +1,12 @@
 # Histórico de versões — Web Pilot
 
+## 0.9.1 — 2026-12-24
+
+- **IA do nexStudio também nas execuções e no Estúdio:** com o nexStudio que envia o token de IA nas execuções e nos
+  pedidos do painel de habilidade hospedada, o captcha `ia` funciona nas rotinas e o Gravar Como Captcha no Estúdio.
+  O painel guarda na sessão a IA do último pedido (`session_of`) e o Estúdio usa a da chamada do Coach quando houver
+  (`model_of`). SDK com `PanelContext.model_url`/`model_token`. O console envia a IA simulada também ao painel.
+
 ## 0.9.0 — 2026-12-24
 
 - **IA do nexStudio:** a habilidade usa a IA que o nexStudio já tem configurada (contrato 1.5, `platform_model`); as

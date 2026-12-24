@@ -28,6 +28,7 @@ PRODUCTS = ("<html><head><title>Loja</title></head><body><h1>Produtos</h1>"
 class FakeCall:
     def __init__(self, secrets: Optional[Dict[str, str]] = None) -> None:
         self.secrets = secrets or {}
+        self.model_url, self.model_token = "", ""  # nexStudio's AI of the run (contract 1.5)
 
     def secret(self, name: str) -> str:
         return self.secrets.get(name, "")

@@ -124,10 +124,10 @@ Testar Endereço, Inspecionar ou Sugerir Passos recebeu um endereço com `{{para
 Como corrigir: informe um endereço de exemplo, com os parâmetros já preenchidos.
 
 ## AI_NOT_AVAILABLE
-Uma função com IA (Sugerir Passos, conversa, captcha `ia`) rodou sem a IA do nexStudio. Ela só vem nas ações feitas
-por uma pessoa na tela da habilidade ou pelo Coach; execuções e o painel do Estúdio não a recebem.
-Como corrigir: use a função pela tela da habilidade ou pelo Coach; se já está lá, peça ao administrador para
-configurar a IA em Sistema e atualizar a habilidade.
+Uma função com IA (Sugerir Passos, conversa, captcha `ia`) rodou sem a IA do nexStudio: o nexStudio ainda não tem a IA
+da plataforma, ou o painel do Estúdio é de uma habilidade que não foi instalada do GitHub (só esses painéis a recebem).
+Como corrigir: peça ao administrador para atualizar o nexStudio e a habilidade e configurar a IA em Sistema; enquanto
+isso, use a função pelo Coach.
 
 ## AI_TOKEN_EXPIRED
 A autorização de IA da ação (5 minutos) venceu antes de a IA responder.
@@ -155,9 +155,10 @@ A IA do nexStudio não respondeu (falha de rede ou do modelo).
 Como corrigir: tente de novo em instantes; se continuar, avise o administrador (IA em Sistema).
 
 ## CAPTCHA_IA_NOT_AVAILABLE
-O passo Resolver Captcha usa o serviço `ia`, mas a IA do nexStudio não vem nas execuções nem no painel do Estúdio.
-Como corrigir: escolha no passo outro serviço (o da empresa, 2Captcha, Anti-Captcha ou DeathByCaptcha) ou cadastre o
-seu em Captcha (Minha Chave).
+O passo Resolver Captcha usa o serviço `ia`, mas a IA do nexStudio não veio neste pedido (mesmos casos de
+`AI_NOT_AVAILABLE`).
+Como corrigir: atualize o nexStudio e a habilidade, ou escolha no passo outro serviço (o da empresa, 2Captcha,
+Anti-Captcha ou DeathByCaptcha).
 
 ## AI_EMPTY_ANSWER
 A IA não devolveu passos aproveitáveis.

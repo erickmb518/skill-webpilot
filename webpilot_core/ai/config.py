@@ -2,9 +2,10 @@
 """
 webpilot_core/ai/config.py - Where the plugin asks for AI: the model nexStudio already has configured (contract 1.5).
 
-The manifest declares ``platform_model``; on calls made for a person (screen and Coach tools) nexStudio sends
-``X-Model-Url`` and a short ``X-Model-Token`` (5 minutes, up to 40 model calls). The plugin has no AI key of its own and
-never uses another AI in its place: without the token the AI functions stop with an actionable error.
+The manifest declares ``platform_model``; nexStudio sends ``X-Model-Url`` and ``X-Model-Token`` on the tool calls made
+for a person (screen and Coach: 5 minutes, up to 40 model calls), on executions (the whole run, up to 200) and on the
+Studio panel requests of the hosted plugin. The plugin has no AI key of its own and never uses another AI in its place:
+without the token the AI functions stop with an actionable error.
 """
 from dataclasses import dataclass, field
 from typing import Any
@@ -40,7 +41,7 @@ def ai_config(call: Any) -> AIConfig:
 
 
 class CurrentCall:
-    """The model endpoint of whatever nexStudio call is running now (empty outside one, as in the Studio panel)."""
+    """The model endpoint of the nexStudio tool call running now (empty outside one: panels bring their own)."""
 
     @staticmethod
     def _call() -> Any:
@@ -61,10 +62,11 @@ class CurrentCall:
 
 def not_available() -> PilotError:
     return PilotError("AI_NOT_AVAILABLE", "A IA do nexStudio não está disponível aqui.",
-                      "A habilidade usa a IA configurada no nexStudio, que só vem nas ações feitas por uma pessoa na "
-                      "tela ou pelo Coach (execuções e o painel do Estúdio não recebem).",
-                      "Use a função pela tela da habilidade ou pelo Coach; se já está lá, peça ao administrador para "
-                      "configurar a IA em Sistema e atualizar a habilidade.")
+                      "A habilidade usa a IA configurada no nexStudio, que não veio neste pedido (o nexStudio só a "
+                      "envia com a versão que já tem IA da plataforma; o painel do Estúdio só a recebe com a "
+                      "habilidade instalada do GitHub).",
+                      "Peça ao administrador para atualizar o nexStudio e a habilidade e configurar a IA em Sistema; "
+                      "enquanto isso, use a função pelo Coach.")
 
 
 def by_status(status: int, detail: str) -> PilotError:

@@ -18,9 +18,8 @@ from webpilot_core.errors import PilotError
 from webpilot_core.safe_http import resolve_public_async
 from webpilot_core.step_actions import StepEnv, run_step
 from webpilot_core.studio import page_js
-from webpilot_core.studio.session import StudioSession
+from webpilot_core.studio.session import StudioSession, model_of
 from webpilot_core import captcha
-from webpilot_core.ai import CurrentCall
 from webpilot_core.studio.captcha_fill import fill_captcha
 from webpilot_core.templating import Scope
 from webpilot_core.validation import validate_routine
@@ -348,7 +347,7 @@ async def _highlight(session: StudioSession, step: Dict[str, Any], label: str) -
 def _solver(session: StudioSession) -> Any:
     """Captcha solving with the keys of the person who opened the studio (for the ia service)."""
     async def solve(image: bytes, service: str) -> Dict[str, str]:
-        return await captcha.solve(image, service, session.secret, model=CurrentCall())
+        return await captcha.solve(image, service, session.secret, model=model_of(session))
     return solve
 
 

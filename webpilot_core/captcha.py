@@ -9,7 +9,7 @@ the plugin host's environment variables; credentials are never logged nor return
   answer ``{"texto": ...}`` (``CAPTCHA_WEBHOOK_URL``, ``CAPTCHA_WEBHOOK_TOKEN``);
 - ``2captcha`` and ``anticaptcha``: ``ImageToTextTask`` (``TWOCAPTCHA_KEY``, ``ANTICAPTCHA_KEY``);
 - ``deathbycaptcha``: image API (``DBC_USERNAME``, ``DBC_PASSWORD``);
-- ``ia``: nexStudio's AI (contract 1.5), reading the image; only on calls for a person (screen, Coach).
+- ``ia``: nexStudio's AI (contract 1.5), reading the image: tool calls, executions and the hosted Studio panel.
 
 Person's key: ``webhook:https://...|TOKEN`` (token optional), ``2captcha:KEY``, ``anticaptcha:KEY``,
 ``deathbycaptcha:USER:PASSWORD`` or ``ia``. ``padrao`` is the person's service when they have the key; without it,
@@ -189,8 +189,8 @@ async def _ia(image: str, model: Any, transport: Any) -> str:
         cfg = ai_config(model)
     except PilotError:
         raise PilotError("CAPTCHA_IA_NOT_AVAILABLE", "O serviço de captcha ia não está disponível aqui.",
-                         "Ele usa a IA do nexStudio, que só vem nas ações pela tela da habilidade ou pelo Coach; "
-                         "execuções e o painel do Estúdio não a recebem.",
+                         "Ele usa a IA do nexStudio, que não veio neste pedido (nexStudio sem a IA da plataforma, ou "
+                         "painel de habilidade que não foi instalada do GitHub).",
                          "Escolha no passo outro serviço (o da empresa, 2Captcha, Anti-Captcha ou DeathByCaptcha) "
                          "ou cadastre o seu em Captcha (Minha Chave).") from None
     turn = await converse(cfg, "Você lê o texto de imagens de captcha.",

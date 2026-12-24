@@ -24,7 +24,7 @@ def error_body(exc: PilotError) -> Dict[str, Any]:
 async def open_studio(key: Key, start_url: str, *, steps: Optional[List[Dict[str, Any]]] = None,
                       declared: Optional[List[Any]] = None, values: Optional[Dict[str, str]] = None,
                       secret: Callable[[str], str] = lambda _n: "", do_replay: bool = False,
-                      viewport: str = "desktop") -> Dict[str, Any]:
+                      viewport: str = "desktop", model: Any = None) -> Dict[str, Any]:
     """
     Open the person's studio at ``start_url`` (a previous one is closed), optionally loading and replaying steps.
 
@@ -54,6 +54,7 @@ async def open_studio(key: Key, start_url: str, *, steps: Optional[List[Dict[str
     session.start_url = start_url.strip()
     session.examples = {k: v for k, v in values.items() if v}
     session.secret = secret
+    session.model = model
     session.params = {_name(p) for p in (declared or []) if _name(p)} | set(values)
     session.params |= {name for root, name in references(start_url) if root == "params"}
     report: Dict[str, Any] = {}

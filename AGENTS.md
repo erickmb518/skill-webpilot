@@ -24,8 +24,9 @@ impede a ativação. Depois de cada mudança, rode `python -m pytest -q` e `pyth
 - Estúdio: senha digitada só vira passo como parâmetro de entrada (`{{params.*}}`), nunca literal; a sessão é
   da pessoa do token (empresa + `sub`), nunca de argumento; tudo que o estúdio grava passa por `validate_routine`.
 - IA: só a do nexStudio (`platform_model`, contrato 1.5), por `webpilot_core/ai/`, com o `X-Model-Url` e o
-  `X-Model-Token` da chamada; o plugin não tem chave de IA. Sem o token (execuções, painel do Estúdio), erro que diz
-  onde a função funciona, nunca outra IA no lugar. O custo é registrado pelo nexStudio: o plugin não o informa de novo.
+  `X-Model-Token` (ferramentas e execuções por `current_call()`, painel do Estúdio pelo `PanelContext`, guardado na
+  sessão por `session_of` e escolhido por `model_of`); o plugin não tem chave de IA. Sem o token, erro que diz o que
+  falta, nunca outra IA no lugar. O custo é registrado pelo nexStudio: o plugin não o informa de novo.
 - Captcha: só por `webpilot_core/captcha.py`, com o serviço do passo; credenciais na chave `CAPTCHA` da pessoa ou em
   variáveis de ambiente do host (webhook de pessoa só em endereço público), nunca logadas nem devolvidas; falha é erro, nunca outro serviço no lugar. Só captcha de imagem.
 - Proxy: só pela chave `WEB_PROXY` da pessoa (`webpilot_core/proxy.py`), endereço público, nunca logado com

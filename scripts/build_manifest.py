@@ -48,7 +48,7 @@ step_schema = {
         "filename": s("Nome do arquivo gravado (captura ou download).", maxLength=150),
         "timeout_ms": {"type": "integer", "minimum": 1000, "maximum": 120000, "description": "Tempo limite deste passo, em ms (vazio = o da rotina)."},
         "optional": {"type": "boolean", "description": "Se falhar, registra e segue para o próximo passo."},
-        "service": s("Resolver Captcha: serviço que lê a imagem (padrao = o configurado na habilidade; ia = a IA do nexStudio, só em ações pela tela ou pelo Coach).", enum=list(CAPTCHA_SERVICES), default="padrao"),
+        "service": s("Resolver Captcha: serviço que lê a imagem (padrao = o configurado na habilidade; ia = a IA do nexStudio).", enum=list(CAPTCHA_SERVICES), default="padrao"),
     },
 }
 param_schema = {"type": "object", "additionalProperties": False, "required": ["name"], "properties": {
@@ -182,7 +182,7 @@ def secret(name, pt, en, dpt, den, url=None):
     return item
 
 manifest = {
-    "contract_version": "1.5", "id": "web-pilot", "version": "0.9.0",
+    "contract_version": "1.5", "id": "web-pilot", "version": "0.9.1",
     "platform_model": True,
     "name": L("Web Pilot"),
     "description": L("Rotinas de navegação e coleta de dados em sites: abrir páginas, preencher, clicar e extrair textos, tabelas e listas.",

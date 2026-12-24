@@ -123,7 +123,7 @@ Cada passo escolhe o serviço no campo `service`:
 | `2captcha` | `TWOCAPTCHA_KEY` |
 | `anticaptcha` | `ANTICAPTCHA_KEY` |
 | `deathbycaptcha` | `DBC_USERNAME` e `DBC_PASSWORD` |
-| `ia` | Nada a configurar: usa a IA do nexStudio. Só nas ações pela tela da habilidade ou pelo Coach; nas execuções e no painel do Estúdio, escolha outro serviço |
+| `ia` | Nada a configurar: usa a IA do nexStudio, nas execuções, no Estúdio e pelo Coach |
 
 Cada pessoa pode cadastrar o próprio serviço na chave **Captcha** (Minha Chave), numa linha:
 `webhook:https://endereco|token` (token opcional), `2captcha:CHAVE`, `anticaptcha:CHAVE`,

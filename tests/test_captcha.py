@@ -177,3 +177,30 @@ def test_persons_2captcha_key_is_used(monkeypatch) -> None:
     out = asyncio.run(captcha.solve(PNG, "2captcha", {"CAPTCHA": "2captcha:minha"}.get,
                                     transport=httpx.MockTransport(handler), sleep=no_wait))
     assert out["text"] == "q1" and set(keys) == {"minha"}
+
+
+def test_ia_in_an_execution_uses_the_model_of_the_run(monkeypatch) -> None:
+    from tests.test_runner import run
+
+    seen: Dict[str, Any] = {}
+
+    async def fake_solve(image: bytes, service: str, secret: Any = None, **kw: Any) -> Dict[str, str]:
+        seen["model"] = kw.get("model")
+        return {"text": "K7PQ", "service": service}
+
+    monkeypatch.setattr(captcha, "solve", fake_solve)
+    art = {"name": "P", "engine": "browser", "start_url": "https://portal.exemplo.com", "steps": [
+        {"action": "solve_captcha", "selector": "#img", "save_as": "captcha", "service": "ia"}]}
+    fake = FakeRun(art)
+    fake.call.model_url, fake.call.model_token = "http://nexstudio.test/model/generate", "tok-exec"
+    run(fake, ScriptedBrowser({"https://portal.exemplo.com": "<img id='img'>"}))
+    assert seen["model"].model_token == "tok-exec"  # the execution's own token (nexStudio sends it for the whole run)
+
+
+def test_studio_prefers_the_coach_call_and_falls_back_to_the_panel_request() -> None:
+    from webpilot_core.studio.session import StudioSession, model_of
+
+    session = StudioSession(key=("cbr", "ana"), engine=None)  # type: ignore[arg-type]
+    assert model_of(session) is None  # neither a tool call nor a panel request brought the AI
+    session.model = SimpleNamespace(model_url="http://h/m", model_token="tok-painel")
+    assert model_of(session).model_token == "tok-painel"

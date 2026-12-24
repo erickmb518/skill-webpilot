@@ -74,6 +74,13 @@ def register(skill: Any) -> None:
     def key_of(ctx: Any) -> Key:
         return store.key(ctx.tenant_id, ctx.user)
 
+    async def session_of(ctx: Any) -> Any:
+        """The person's session, with nexStudio's AI of this request (each panel request brings a fresh token)."""
+        session = await store.get(key_of(ctx))
+        if getattr(ctx, "model_token", ""):
+            session.model = ctx
+        return session
+
     @skill.mcp.custom_route("/panels/studio.js", methods=["GET"])
     async def script(_: Request) -> Response:  # public like the page itself: no data, only code
         return Response(SCRIPT.read_text(encoding="utf-8"), media_type="text/javascript",
@@ -84,7 +91,8 @@ def register(skill: Any) -> None:
         try:
             body = OpenBody.model_validate(await _body(request))
             return JSONResponse(await open_studio(key_of(ctx), body.start_url, steps=body.steps, declared=body.params,
-                                                  secret=ctx.secret, do_replay=body.replay, viewport=body.viewport))
+                                                  secret=ctx.secret, do_replay=body.replay, viewport=body.viewport,
+                                                  model=ctx))
         except ValidationError as exc:
             return _invalid(exc)
         except PilotError as exc:
@@ -104,7 +112,7 @@ def register(skill: Any) -> None:
     @skill.panel_api(f"{BASE}/frame", methods=["GET"])
     async def frame_route(request: Request, ctx: Any) -> Response:
         try:
-            session = await store.get(key_of(ctx))
+            session = await session_of(ctx)
         except PilotError as exc:
             return _refusal(exc)
         data = await actions.frame(session)
@@ -134,7 +142,7 @@ def register(skill: Any) -> None:
     async def map_route(request: Request, ctx: Any) -> Response:
         """The whole page, small: 4-byte length + JSON {h, url, w} followed by the JPEG."""
         try:
-            session = await store.get(key_of(ctx))
+            session = await session_of(ctx)
             if session.cast is None:
                 raise not_open()
             try:  # a map taken while the page loads would be blank; wait outside the lock so clicks are not held
@@ -157,7 +165,7 @@ def register(skill: Any) -> None:
     async def act_route(request: Request, ctx: Any) -> Response:
         try:
             req = actions.StudioAction.model_validate(await _body(request))
-            return JSONResponse(await actions.perform(await store.get(key_of(ctx)), req))
+            return JSONResponse(await actions.perform(await session_of(ctx), req))
         except ValidationError as exc:
             return _invalid(exc)
         except PilotError as exc:
@@ -167,7 +175,7 @@ def register(skill: Any) -> None:
     async def pick_route(request: Request, ctx: Any) -> Response:
         try:
             body = PickBody.model_validate(await _body(request))
-            return JSONResponse(await actions.pick(await store.get(key_of(ctx)), body.x, body.y))
+            return JSONResponse(await actions.pick(await session_of(ctx), body.x, body.y))
         except ValidationError as exc:
             return _invalid(exc)
         except PilotError as exc:
@@ -177,7 +185,7 @@ def register(skill: Any) -> None:
     async def next_route(request: Request, ctx: Any) -> Response:
         try:
             body = PickBody.model_validate(await _body(request))
-            return JSONResponse(await actions.next_at(await store.get(key_of(ctx)), body.x, body.y))
+            return JSONResponse(await actions.next_at(await session_of(ctx), body.x, body.y))
         except ValidationError as exc:
             return _invalid(exc)
         except PilotError as exc:
@@ -187,7 +195,7 @@ def register(skill: Any) -> None:
     async def extract_route(request: Request, ctx: Any) -> Response:
         try:
             body = ExtractBody.model_validate(await _body(request))
-            return JSONResponse(await actions.try_extract(await store.get(key_of(ctx)), body.step, add=body.add))
+            return JSONResponse(await actions.try_extract(await session_of(ctx), body.step, add=body.add))
         except ValidationError as exc:
             return _invalid(exc)
         except PilotError as exc:
@@ -197,7 +205,7 @@ def register(skill: Any) -> None:
     async def steps_route(request: Request, ctx: Any) -> Response:
         try:
             body = StepsBody.model_validate(await _body(request))
-            return JSONResponse(steps_op(await store.get(key_of(ctx)), body.operation, body.index, body.steps, body.to))
+            return JSONResponse(steps_op(await session_of(ctx), body.operation, body.index, body.steps, body.to))
         except ValidationError as exc:
             return _invalid(exc)
         except PilotError as exc:

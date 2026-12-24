@@ -72,6 +72,9 @@ class PanelContext:
     email: str = ""
     perms: Tuple[str, ...] = ()
     secrets: Mapping[str, str] = field(default_factory=dict, repr=False)
+    # Contract 1.5, panels of hosted plugins that declare ``platform_model``: the AI of nexStudio for this person.
+    model_url: str = ""
+    model_token: str = field(default="", repr=False)
 
     def secret(self, name: str) -> str:
         """The person's own key ``name`` (sent by nexStudio only to panels of hosted plugins); empty otherwise."""
@@ -202,7 +205,8 @@ async def verify_call(keys: KeySet, skill_id: str, headers: Dict[str, str]) -> C
                        model_token=headers.get(HEADER_MODEL_TOKEN.lower(), ""))
 
 
-async def verify_panel(keys: KeySet, skill_id: str, authorization: str, secrets_header: str = "") -> PanelContext:
+async def verify_panel(keys: KeySet, skill_id: str, authorization: str, secrets_header: str = "",
+                       model_url: str = "", model_token: str = "") -> PanelContext:
     """
     Verify the token a panel of this plugin got from nexStudio (``Authorization: Bearer <token>``).
 
@@ -219,7 +223,8 @@ async def verify_panel(keys: KeySet, skill_id: str, authorization: str, secrets_
         raise TokenRefused("token sem empresa")
     return PanelContext(tenant_id=tenant, user=str(claims.get("sub") or ""), role=str(claims.get("role") or ""),
                         panel_id=str(claims.get("panel_id") or ""), email=str(claims.get("email") or ""),
-                        perms=_perms(claims), secrets=user_secrets(secrets_header))
+                        perms=_perms(claims), secrets=user_secrets(secrets_header), model_url=model_url,
+                        model_token=model_token)
 
 
 async def _verified_claims(keys: KeySet, skill_id: str, auth: str) -> Dict[str, Any]:

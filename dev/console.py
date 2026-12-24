@@ -168,6 +168,7 @@ class Console:
         headers = {k: v for k, v in request.headers.items() if k.lower() in ("authorization", "content-type",
                    "access-control-request-method", "access-control-request-headers", "origin")}
         headers.update(self._secrets_header(self.panel_secrets))
+        headers.update(self.platform.headers())  # nexStudio adds the AI to panel requests of a hosted plugin
         client = httpx.AsyncClient(timeout=httpx.Timeout(60, read=None))
         query = f"?{request.url.query}" if request.url.query else ""  # live?after=N must reach the plugin
         upstream = client.build_request(request.method, f"{self.plugin_url}/{request.path_params['path']}{query}",
