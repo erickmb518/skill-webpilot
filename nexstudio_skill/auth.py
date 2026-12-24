@@ -20,7 +20,10 @@ import jwt
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-from .contract.tools import HEADER_CORRELATION, HEADER_HOST_TOKEN, HEADER_HOST_URL, HEADER_TENANT, HEADER_USER_SECRETS
+from .contract.tools import (
+    HEADER_CORRELATION, HEADER_HOST_TOKEN, HEADER_HOST_URL, HEADER_MODEL_TOKEN, HEADER_MODEL_URL, HEADER_TENANT,
+    HEADER_USER_SECRETS,
+)
 
 ENV_JWKS_URL = "NEXSTUDIO_JWKS_URL"
 ENV_PUBLIC_KEY = "NEXSTUDIO_PUBLIC_KEY"
@@ -37,7 +40,8 @@ class CallContext:
 
     ``user`` is the token ``sub``: the person's nexID id (``usr_...``) when she entered by the nexID, her e-mail before
     that. ``email`` and ``perms`` (her ``estudio-ia:habilidades.*`` permissions) come with nexStudio C14; decide by
-    ``perms``, not by the legacy ``role``.
+    ``perms``, not by the legacy ``role``. ``model_url`` and ``model_token`` come only when the manifest declares
+    ``platform_model`` (contract 1.5): POST the conversation there with ``Authorization: Bearer <model_token>``.
     """
 
     tenant_id: str
@@ -49,6 +53,8 @@ class CallContext:
     email: str = ""
     perms: Tuple[str, ...] = ()
     secrets: Mapping[str, str] = field(default_factory=dict, repr=False)
+    model_url: str = ""
+    model_token: str = field(default="", repr=False)
 
     def secret(self, name: str) -> str:
         """The person's own key ``name`` (contract 1.4, ``user_secrets``); empty when she has not set it."""
@@ -191,7 +197,9 @@ async def verify_call(keys: KeySet, skill_id: str, headers: Dict[str, str]) -> C
                        host_url=headers.get(HEADER_HOST_URL.lower(), ""),
                        host_token=headers.get(HEADER_HOST_TOKEN.lower(), ""),
                        email=str(claims.get("email") or ""), perms=_perms(claims),
-                       secrets=user_secrets(headers.get(HEADER_USER_SECRETS.lower(), "")))
+                       secrets=user_secrets(headers.get(HEADER_USER_SECRETS.lower(), "")),
+                       model_url=headers.get(HEADER_MODEL_URL.lower(), ""),
+                       model_token=headers.get(HEADER_MODEL_TOKEN.lower(), ""))
 
 
 async def verify_panel(keys: KeySet, skill_id: str, authorization: str, secrets_header: str = "") -> PanelContext:

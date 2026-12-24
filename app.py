@@ -122,11 +122,11 @@ async def webpilot_suggest_steps(
     start_url: Url,
     engine: Engine = "http",
 ) -> Dict[str, Any]:
-    """Propõe os passos de uma rotina a partir do objetivo e da página inspecionada, usando a chave Gemini da pessoa."""
+    """Propõe os passos de uma rotina a partir do objetivo e da página inspecionada, usando a IA do nexStudio."""
     try:
         soup, final_url = await _open_page(_plain_url(start_url), engine)
         report = await asyncio.to_thread(inspect_html, soup, final_url)
-        answer = await suggest_steps(goal, engine, report, current_call().secret)
+        answer = await suggest_steps(goal, engine, report, current_call())
     except PilotError as exc:
         return exc.as_answer()
     draft = {"name": "Sugestão", "engine": engine, "start_url": start_url, "steps": answer["steps"]}

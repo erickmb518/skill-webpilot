@@ -1,12 +1,13 @@
 # -*- coding: utf-8 -*-
 """
-webpilot_core/ai - One way to talk to the AI the person chose (Claude, ChatGPT, Grok, Mistral, Gemini or Vertex AI).
+webpilot_core/ai - The AI of the plugin: the model nexStudio has configured, asked through its host API (1.5).
 
-Callers keep a provider-neutral history and get back a ``Turn``; each adapter translates to its own API. History items:
+Callers keep a neutral history and get back a ``Turn``; ``platform.py`` translates it to the Gemini conversation
+nexStudio expects. History items:
 
 - ``{"role": "user", "text": str, "image": base64 png (optional)}``
 - ``{"role": "assistant", "text": str, "calls": [{"id", "name", "args"}], "provider": str, "raw": Any}``: ``raw`` is
-  the provider's own message, sent back as is to the same provider (it carries reasoning the API asks to keep);
+  the model's own parts, sent back as they came (they carry reasoning the API asks to keep);
 - ``{"role": "tool", "results": [{"id", "name", "result": dict, "image": base64 jpeg or None}]}``.
 
 Tools are ``{"name", "description", "parameters"}`` with a standard JSON Schema. Page text and tool results reach the
@@ -16,9 +17,10 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
-from webpilot_core.ai.config import AIConfig, PROVIDERS, ai_config
+from webpilot_core.ai.config import AIConfig, CurrentCall, ai_config
+from webpilot_core.ai.platform import PROVIDER
 
-__all__ = ["AIConfig", "PROVIDERS", "Turn", "ai_config", "converse", "parse_json"]
+__all__ = ["AIConfig", "CurrentCall", "PROVIDER", "Turn", "ai_config", "converse", "parse_json"]
 
 
 @dataclass
@@ -31,31 +33,24 @@ class Turn:
     usage: Dict[str, Any] = field(default_factory=dict)
     refused: bool = False
 
-    def as_history(self, provider: str) -> Dict[str, Any]:
+    def as_history(self) -> Dict[str, Any]:
         """The answer as a history item."""
-        return {"role": "assistant", "text": self.text, "calls": self.calls, "provider": provider, "raw": self.raw}
+        return {"role": "assistant", "text": self.text, "calls": self.calls, "provider": PROVIDER, "raw": self.raw}
 
 
 async def converse(cfg: AIConfig, system: str, messages: List[Dict[str, Any]],
                    tools: Optional[List[Dict[str, Any]]] = None, want_json: bool = False,
                    transport: Any = None) -> Turn:
     """
-    Send the history to the person's AI and return its answer.
+    Send the history to nexStudio's model and return its answer.
 
     @pattern Strategy / Adapter
     @governedBy AGENTS.md#segurança
     @preExecution ``cfg`` from ``ai_config``; ``messages`` in the neutral format above.
     @postExecution ``Turn``; ``PilotError`` (``AI_*``) when the service refuses or does not answer.
     """
-    family = cfg.provider.family
-    if family == "claude":
-        from webpilot_core.ai import claude
-        return await claude.converse(cfg, system, messages, tools, want_json, transport)
-    if family == "openai":
-        from webpilot_core.ai import openai_compat
-        return await openai_compat.converse(cfg, system, messages, tools, want_json, transport)
-    from webpilot_core.ai import google
-    return await google.converse(cfg, system, messages, tools, want_json, transport)
+    from webpilot_core.ai import platform
+    return await platform.converse(cfg, system, messages, tools, want_json, transport)
 
 
 def parse_json(text: str) -> Any:

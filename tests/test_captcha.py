@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import json
+from types import SimpleNamespace
 from typing import Any, Dict, List
 
 import httpx
@@ -100,17 +101,20 @@ def test_deathbycaptcha_polls_the_upload(monkeypatch) -> None:
     assert out == {"text": "xyz9", "service": "deathbycaptcha"}
 
 
-def test_ia_reads_the_image_with_the_persons_ai() -> None:
+def test_ia_reads_the_image_with_nexstudios_ai() -> None:
     sent: List[Dict[str, Any]] = []
 
-    def gemini(request: httpx.Request) -> httpx.Response:
+    def platform(request: httpx.Request) -> httpx.Response:
         sent.append(json.loads(request.content))
-        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "k7Pq"}]}}]})
+        return httpx.Response(200, json={"model": "m", "parts": [{"text": "k7Pq"}]})
 
-    keys = {"AI_PROVIDER": "gemini", "AI_KEY": "AIza"}
-    out = asyncio.run(captcha.solve(PNG, "ia", lambda n: keys.get(n, ""), transport=httpx.MockTransport(gemini)))
+    model = SimpleNamespace(model_url="http://nexstudio.test/model/generate", model_token="tok")
+    out = asyncio.run(captcha.solve(PNG, "ia", transport=httpx.MockTransport(platform), model=model))
     assert out == {"text": "k7Pq", "service": "ia"}
     assert sent[0]["contents"][0]["parts"][0]["inlineData"]["mimeType"] == "image/png"
+    with pytest.raises(PilotError) as missing:  # executions and the Studio panel get no model token
+        asyncio.run(captcha.solve(PNG, "ia", transport=httpx.MockTransport(platform), model=None))
+    assert missing.value.code == "CAPTCHA_IA_NOT_AVAILABLE"
 
 
 def test_step_is_validated_and_runs_in_the_routine(monkeypatch) -> None:

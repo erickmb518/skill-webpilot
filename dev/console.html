@@ -88,16 +88,8 @@
     </section>
     <section>
       <h2>Minhas Chaves (só nesta tela, em memória)</h2>
-      <div class="row">
-        <div><label for="AI_PROVIDER">Provedor de IA</label>
-          <select id="AI_PROVIDER">
-            <option value="claude">Claude</option><option value="openai">ChatGPT</option><option value="grok">Grok</option>
-            <option value="mistral">Mistral</option><option value="gemini">Gemini</option><option value="vertex">Vertex AI</option>
-          </select></div>
-        <div><label for="aiModel">Modelo (opcional)</label><input id="aiModel" autocomplete="off"></div>
-      </div>
-      <label for="AI_KEY">Chave de IA (para o Chat de Teste)</label>
-      <input id="AI_KEY" type="password" autocomplete="off">
+      <label for="platformKey">IA da Plataforma (só no console: simula a IA do nexStudio)</label>
+      <input id="platformKey" type="password" autocomplete="off" placeholder="Chave do Google AI Studio, para Sugerir Passos e o Chat de Teste">
       <div class="row">
         <div><label for="capService">Serviço de Captcha</label>
           <select id="capService">
@@ -136,7 +128,7 @@
   </section>
   <section class="chat">
     <h2>Chat de Teste (faz o papel do Coach)</h2>
-    <div class="log" id="chatlog"><span class="note">Exemplo: "abra o quotes.toscrape.com, entre com o meu login e colete as citações das 2 primeiras páginas". Precisa da Chave de IA. Login e senha do site vão nos Parâmetros de Entrada.</span></div>
+    <div class="log" id="chatlog"><span class="note">Exemplo: "abra o quotes.toscrape.com, entre com o meu login e colete as citações das 2 primeiras páginas". No nexStudio usa a IA da plataforma; aqui, a chave em IA da Plataforma. Login e senha do site vão nos Parâmetros de Entrada.</span></div>
     <div class="row"><input id="chatmsg" placeholder="Escreva para a IA…"><button class="primary" id="chatsend" style="flex:0 0 auto">Enviar</button></div>
   </section>
 </div>

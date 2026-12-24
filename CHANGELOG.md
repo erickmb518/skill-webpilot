@@ -1,5 +1,14 @@
 # Histórico de versões — Web Pilot
 
+## 0.9.0 — 2026-12-24
+
+- **IA do nexStudio:** a habilidade usa a IA que o nexStudio já tem configurada (contrato 1.5, `platform_model`); as
+  chaves `AI_PROVIDER` e `AI_KEY` saíram de Minha Chave e o custo fica na empresa, registrado pelo nexStudio. A IA vem
+  nas ações pela tela e pelo Coach (Sugerir Passos, conversa, captcha `ia`); nas execuções e no painel do Estúdio ela
+  não vem, e o captcha `ia` pede outro serviço (`CAPTCHA_IA_NOT_AVAILABLE`). Erros novos: `AI_NOT_AVAILABLE`,
+  `AI_TOKEN_EXPIRED`, `AI_NOT_ENABLED`, `AI_TOO_BIG`. O console simula a IA do nexStudio com uma chave do Google AI
+  Studio que fica só na memória dele.
+
 ## 0.8.0 — 2026-12-23
 
 - **Estúdio, sinais visuais:** Testar e Adicionar marcam na tela, por alguns segundos, os elementos que o passo leu

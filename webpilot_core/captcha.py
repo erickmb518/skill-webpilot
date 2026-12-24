@@ -9,7 +9,7 @@ the plugin host's environment variables; credentials are never logged nor return
   answer ``{"texto": ...}`` (``CAPTCHA_WEBHOOK_URL``, ``CAPTCHA_WEBHOOK_TOKEN``);
 - ``2captcha`` and ``anticaptcha``: ``ImageToTextTask`` (``TWOCAPTCHA_KEY``, ``ANTICAPTCHA_KEY``);
 - ``deathbycaptcha``: image API (``DBC_USERNAME``, ``DBC_PASSWORD``);
-- ``ia``: the AI the person chose (their own ``AI_*`` keys), reading the image.
+- ``ia``: nexStudio's AI (contract 1.5), reading the image; only on calls for a person (screen, Coach).
 
 Person's key: ``webhook:https://...|TOKEN`` (token optional), ``2captcha:KEY``, ``anticaptcha:KEY``,
 ``deathbycaptcha:USER:PASSWORD`` or ``ia``. ``padrao`` is the person's service when they have the key; without it,
@@ -34,7 +34,7 @@ Creds = Dict[str, str]
 
 SERVICES = ("padrao", "webhook", "2captcha", "anticaptcha", "deathbycaptcha", "ia")
 NAMES = {"webhook": "serviço da empresa", "2captcha": "2Captcha", "anticaptcha": "Anti-Captcha",
-         "deathbycaptcha": "DeathByCaptcha", "ia": "IA escolhida"}
+         "deathbycaptcha": "DeathByCaptcha", "ia": "IA do nexStudio"}
 ENV = {"webhook": ("CAPTCHA_WEBHOOK_URL",), "2captcha": ("TWOCAPTCHA_KEY",), "anticaptcha": ("ANTICAPTCHA_KEY",),
        "deathbycaptcha": ("DBC_USERNAME", "DBC_PASSWORD")}
 ALIASES = {"empresa": "webhook", "n8n": "webhook", "twocaptcha": "2captcha", "anti-captcha": "anticaptcha",
@@ -183,9 +183,16 @@ async def _deathbycaptcha(client: httpx.AsyncClient, image: str, creds: Creds, s
     return str(data["text"])
 
 
-async def _ia(image: str, secret: Callable[[str], str], transport: Any) -> str:
+async def _ia(image: str, model: Any, transport: Any) -> str:
     from webpilot_core.ai import ai_config, converse
-    cfg = ai_config(secret)
+    try:
+        cfg = ai_config(model)
+    except PilotError:
+        raise PilotError("CAPTCHA_IA_NOT_AVAILABLE", "O serviço de captcha ia não está disponível aqui.",
+                         "Ele usa a IA do nexStudio, que só vem nas ações pela tela da habilidade ou pelo Coach; "
+                         "execuções e o painel do Estúdio não a recebem.",
+                         "Escolha no passo outro serviço (o da empresa, 2Captcha, Anti-Captcha ou DeathByCaptcha) "
+                         "ou cadastre o seu em Captcha (Minha Chave).") from None
     turn = await converse(cfg, "Você lê o texto de imagens de captcha.",
                           [{"role": "user", "image": image, "text": "Qual é o texto desta imagem de captcha? Responda "
                             "só com os caracteres, sem espaços nem explicação."}], transport=transport)
@@ -195,14 +202,14 @@ async def _ia(image: str, secret: Callable[[str], str], transport: Any) -> str:
 
 
 async def solve(image_png: bytes, service: str, secret: Callable[[str], str] = lambda _n: "",
-                transport: Any = None, sleep: Optional[Callable] = None) -> Dict[str, str]:
+                transport: Any = None, sleep: Optional[Callable] = None, model: Any = None) -> Dict[str, str]:
     """
     Read the text of a captcha image.
 
     @pattern Strategy / Adapter
     @governedBy AGENTS.md#segurança
-    @preExecution ``image_png`` is the captcha element's picture; ``secret`` reads the person's keys (``CAPTCHA``,
-    and ``AI_*`` for ``ia``).
+    @preExecution ``image_png`` is the captcha element's picture; ``secret`` reads the person's ``CAPTCHA`` key;
+    ``model`` has ``model_url``/``model_token`` of nexStudio's AI (for ``ia``).
     @postExecution ``{"text", "service"}``; ``PilotError`` ``CAPTCHA_*`` (or ``AI_*`` for ``ia``) otherwise.
     """
     name, creds, own = resolve(service, secret)
@@ -213,7 +220,7 @@ async def solve(image_png: bytes, service: str, secret: Callable[[str], str] = l
     if own and name == "webhook":
         await resolve_public_async(creds["url"])  # an address given by a person never reaches the internal network
     if name == "ia":
-        text = await _ia(image, secret, transport)
+        text = await _ia(image, model, transport)
     else:
         try:
             async with httpx.AsyncClient(timeout=60, **({"transport": transport} if transport else {})) as client:

@@ -6,4 +6,3 @@ PyJWT[crypto]>=2.9
 beautifulsoup4>=4.12
 lxml>=5.3
 playwright>=1.49,<2
-anthropic>=2.25,<3

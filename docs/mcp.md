@@ -34,8 +34,7 @@ Argumentos: `start_url`, `engine` (`http` ou `browser`, padrão `http`). Abre a 
 
 ### `webpilot_suggest_steps` (rascunho)
 Argumentos: `goal` (objetivo em português), `start_url`, `engine`. Inspeciona a página e pede à IA os passos, usando a
-IA de quem chamou (`AI_PROVIDER`, com `provedor:modelo` opcional, e `AI_KEY` em Minha Chave: Claude, ChatGPT, Grok, Mistral, Gemini ou Vertex
-AI; sem chave: `AI_NOT_CONFIGURED`). Devolve `steps` (já no
+IA configurada no nexStudio (`platform_model`, contrato 1.5; sem o token de modelo na chamada: `AI_NOT_AVAILABLE`). Devolve `steps` (já no
 formato da rotina e só com ações do catálogo), `issues` (o que a validação apontou), `usage` e `message`. Não grava
 nada: aplique os passos à rotina com o salvamento do nexStudio.
 

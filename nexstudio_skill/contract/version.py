@@ -8,7 +8,7 @@ refused. MINOR changes only add optional fields or new components, never remove 
 import re
 from typing import Optional, Tuple
 
-CONTRACT_VERSION = "1.4"
+CONTRACT_VERSION = "1.5"
 
 _VERSION_RE = re.compile(r"^(\d+)\.(\d+)$")
 

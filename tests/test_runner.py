@@ -3,6 +3,7 @@
 tests/test_runner.py - Whole runs: pagination on the light engine, browser steps, secrets, failures and files.
 """
 import asyncio
+from types import SimpleNamespace
 import json
 
 import httpx
@@ -142,17 +143,16 @@ def test_suggestion_keeps_only_catalog_steps_and_needs_key() -> None:
     assert clean_steps(raw) == [{"action": "extract_text", "selector": "h1", "save_as": "t"},
                                 {"action": "wait", "ms": 500}]
     with pytest.raises(PilotError) as exc:
-        asyncio.run(suggest_steps("coletar", "http", {}, lambda _n: ""))
-    assert exc.value.code == "AI_NOT_CONFIGURED"
+        asyncio.run(suggest_steps("coletar", "http", {}, None))
+    assert exc.value.code == "AI_NOT_AVAILABLE"
     seen = {}
 
     def handler(request: httpx.Request) -> httpx.Response:
-        seen["key"] = request.headers["x-goog-api-key"]
-        text = json.dumps(raw)
-        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": text}]}}],
-                                         "usageMetadata": {"promptTokenCount": 10, "candidatesTokenCount": 5}})
+        seen["auth"] = request.headers["authorization"]
+        return httpx.Response(200, json={"model": "gemini-3.8-flash", "parts": [{"text": json.dumps(raw)}],
+                                         "prompt_tokens": 10, "completion_tokens": 5})
 
-    keys = {"AI_PROVIDER": "gemini", "AI_KEY": "chave-da-pessoa"}
-    answer = asyncio.run(suggest_steps("coletar", "http", {}, lambda n: keys.get(n, ""), httpx.MockTransport(handler)))
-    assert seen["key"] == "chave-da-pessoa" and len(answer["steps"]) == 2
-    assert answer["usage"]["prompt_tokens"] == 10 and answer["usage"]["provider"] == "gemini"
+    call = SimpleNamespace(model_url="http://nexstudio.test/api/skills/host/v1/model/generate", model_token="tok")
+    answer = asyncio.run(suggest_steps("coletar", "http", {}, call, httpx.MockTransport(handler)))
+    assert seen["auth"] == "Bearer tok" and len(answer["steps"]) == 2
+    assert answer["usage"]["prompt_tokens"] == 10 and answer["usage"]["provider"] == "nexstudio"

@@ -48,7 +48,7 @@ step_schema = {
         "filename": s("Nome do arquivo gravado (captura ou download).", maxLength=150),
         "timeout_ms": {"type": "integer", "minimum": 1000, "maximum": 120000, "description": "Tempo limite deste passo, em ms (vazio = o da rotina)."},
         "optional": {"type": "boolean", "description": "Se falhar, registra e segue para o próximo passo."},
-        "service": s("Resolver Captcha: serviço que lê a imagem (padrao = o configurado na habilidade; ia = a sua Chave de IA).", enum=list(CAPTCHA_SERVICES), default="padrao"),
+        "service": s("Resolver Captcha: serviço que lê a imagem (padrao = o configurado na habilidade; ia = a IA do nexStudio, só em ações pela tela ou pelo Coach).", enum=list(CAPTCHA_SERVICES), default="padrao"),
     },
 }
 param_schema = {"type": "object", "additionalProperties": False, "required": ["name"], "properties": {
@@ -182,7 +182,8 @@ def secret(name, pt, en, dpt, den, url=None):
     return item
 
 manifest = {
-    "contract_version": "1.4", "id": "web-pilot", "version": "0.8.0",
+    "contract_version": "1.5", "id": "web-pilot", "version": "0.9.0",
+    "platform_model": True,
     "name": L("Web Pilot"),
     "description": L("Rotinas de navegação e coleta de dados em sites: abrir páginas, preencher, clicar e extrair textos, tabelas e listas.",
                      "Web navigation and data collection routines: open pages, fill, click and extract texts, tables and lists."),
@@ -192,8 +193,6 @@ manifest = {
     "docs": {"overview": "docs/overview.md", "mcp_manual": "docs/mcp.md", "coach_guide": "docs/coach.md",
              "errors": "docs/errors.md", "changelog": "CHANGELOG.md"},
     "user_secrets": [
-        secret("AI_PROVIDER", "Provedor de IA", "AI Provider", "Qual IA usar em Sugerir Passos, na conversa e no captcha: claude, openai (ChatGPT), grok, mistral, gemini ou vertex. Para outro modelo, provedor:modelo (claude:claude-sonnet-5-5); só o provedor usa o padrão. Vazio, é deduzido da chave quando dá (sk-ant-, sk-, xai-).", "Which AI to use: claude, openai, grok, mistral, gemini or vertex; provider:model for another model."),
-        secret("AI_KEY", "Chave de IA", "AI Key", "Sua chave da IA escolhida. O consumo fica na sua conta; nunca aparece no histórico nem no resultado.", "Your key for the chosen AI; usage is billed to your account."),
         secret("CAPTCHA", "Captcha", "Captcha", "Opcional. Seu serviço de captcha, numa linha: webhook:https://endereco|token (token opcional), 2captcha:CHAVE, anticaptcha:CHAVE, deathbycaptcha:USUARIO:SENHA ou ia. Vazio usa o serviço configurado na habilidade. Nunca aparece no histórico nem no resultado.", "Optional. Your captcha service, one line: webhook:https://url|token, 2captcha:KEY, anticaptcha:KEY, deathbycaptcha:USER:PASSWORD or ia."),
         secret("WEB_PROXY", "Proxy da Empresa", "Company Proxy", "Opcional. Endereço do proxy da rede da sua empresa, com o seu usuário se ele pedir (http://joao.silva@proxy.empresa.com.br:3128), para sites que só aceitam essa rede.", "Optional. Your company network proxy (with your user if it asks), for sites that accept only that network."),
         secret("WEB_PROXY_PASSWORD", "Senha do Proxy", "Proxy Password", "Opcional. Sua senha no proxy da empresa, como você digita (sem códigos). Nunca aparece no histórico nem no resultado.", "Optional. Your company proxy password, as typed; never shown."),

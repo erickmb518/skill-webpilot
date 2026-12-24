@@ -77,11 +77,11 @@ def _strip_images(history: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return out
 
 
-async def chat_turn(history: List[Dict[str, Any]], message: str, secret: Callable[[str], str], call_tool: CallTool,
+async def chat_turn(history: List[Dict[str, Any]], message: str, model: Any, call_tool: CallTool,
                     transport: Any = None) -> Dict[str, Any]:
     """One person message: the model answers, calling studio tools as needed (at most ``MAX_TOOL_ROUNDS``)."""
     try:
-        cfg = ai_config(secret)
+        cfg = ai_config(model)
     except PilotError as exc:
         return {"history": history, "reply": f"{exc.what} {exc.fix}", "trace": []}
     contents = list(history) + [{"role": "user", "text": message}]
@@ -92,10 +92,10 @@ async def chat_turn(history: List[Dict[str, Any]], message: str, secret: Callabl
         except PilotError as exc:
             return {"history": _strip_images(contents[:-1] if not trace else contents), "trace": trace,
                     "reply": f"{exc.what} {exc.why} {exc.fix}"}
-        contents.append(turn.as_history(cfg.provider.id))
+        contents.append(turn.as_history())
         if turn.refused:
             return {"history": _strip_images(contents), "trace": trace,
-                    "reply": f"O {cfg.provider.name} recusou este pedido. Diga de outro jeito o que quer fazer."}
+                    "reply": "A IA recusou este pedido. Diga de outro jeito o que quer fazer."}
         if not turn.calls:
             return {"history": _strip_images(contents), "reply": turn.text or "(sem resposta)", "trace": trace}
         results: List[Dict[str, Any]] = []

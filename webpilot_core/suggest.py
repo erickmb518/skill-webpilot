@@ -2,12 +2,12 @@
 """
 webpilot_core/suggest.py - Suggests the steps of a routine from a written goal and the inspected page.
 
-Uses only the AI the person chose (``user_secrets`` ``AI_PROVIDER`` and ``AI_KEY``: Claude, ChatGPT, Grok,
-Mistral, Gemini or Vertex AI); without it the tool says how to add it, never falls back to a fake answer. Page text goes to the model as quoted data, and the answer is only accepted as
+Uses only the model nexStudio has configured (``platform_model``, contract 1.5); without it the tool says why,
+never falls back to a fake answer. Page text goes to the model as quoted data, and the answer is only accepted as
 steps of the catalog, checked by ``validate_routine`` before it reaches the person.
 """
 import json
-from typing import Any, Callable, Dict, List
+from typing import Any, Dict, List
 
 from webpilot_core.actions import ACTIONS
 from webpilot_core.ai import ai_config, converse, parse_json
@@ -58,21 +58,21 @@ def clean_steps(raw: Any) -> List[Dict[str, Any]]:
     return out[:MAX_STEPS]
 
 
-async def suggest_steps(goal: str, engine: str, report: Dict[str, Any], secret: Callable[[str], str],
+async def suggest_steps(goal: str, engine: str, report: Dict[str, Any], call: Any,
                         transport: Any = None) -> Dict[str, Any]:
     """
-    Ask the person's AI for steps and return them with the token usage.
+    Ask nexStudio's model for steps and return them with the token usage.
 
     @pattern Adapter
     @governedBy docs/mcp.md
-    @preExecution ``report`` comes from ``inspect_html``; ``secret`` reads the caller's ``user_secrets``.
+    @preExecution ``report`` comes from ``inspect_html``; ``call`` carries ``model_url`` and ``model_token``.
     @postExecution ``{"steps": [...], "usage": {...}}``; ``PilotError`` (``AI_*``) when the model cannot answer.
     """
-    cfg = ai_config(secret)
+    cfg = ai_config(call)
     turn = await converse(cfg, "Você monta rotinas de automação web e responde só com JSON.",
                           [{"role": "user", "text": _prompt(goal, engine, report)}], want_json=True, transport=transport)
     if turn.refused:
-        raise PilotError("AI_REFUSED", f"O {cfg.provider.name} recusou o pedido.",
+        raise PilotError("AI_REFUSED", "A IA recusou o pedido.",
                          "O serviço de IA não quis responder a este objetivo.",
                          "Reescreva o objetivo dizendo só o que abrir, preencher e coletar.")
     try:
@@ -83,4 +83,4 @@ async def suggest_steps(goal: str, engine: str, report: Dict[str, Any], secret: 
         raise PilotError("AI_EMPTY_ANSWER", "A IA não devolveu passos aproveitáveis.",
                          "A resposta veio vazia ou fora do formato de passos.",
                          "Escreva o objetivo com mais detalhes (o que abrir, o que preencher, o que coletar).")
-    return {"steps": steps, "usage": {**turn.usage, "provider": cfg.provider.id}}
+    return {"steps": steps, "usage": {**turn.usage, "provider": "nexstudio"}}

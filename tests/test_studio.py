@@ -122,11 +122,10 @@ def test_console_chat_runs_tools_and_drops_images() -> None:
     from dev.chat import chat_turn
 
     replies = [
-        {"candidates": [{"content": {"role": "model", "parts": [
-            {"functionCall": {"name": "webpilot_studio_look", "args": {"include_image": True}}}]}}]},
-        {"candidates": [{"content": {"role": "model", "parts": [
-            {"functionCall": {"name": "webpilot_studio_act", "args": {"action": "click", "element": 2}}}]}}]},
-        {"candidates": [{"content": {"role": "model", "parts": [{"text": "Pronto: cliquei em Entrar."}]}}]},
+        {"parts": [{"functionCall": {"name": "webpilot_studio_look", "args": {"include_image": True}},
+                    "thoughtSignature": "c2ln"}]},
+        {"parts": [{"functionCall": {"name": "webpilot_studio_act", "args": {"action": "click", "element": 2}}}]},
+        {"parts": [{"text": "Pronto: cliquei em Entrar."}]},
     ]
     sent: List[Dict[str, Any]] = []
 
@@ -143,13 +142,14 @@ def test_console_chat_runs_tools_and_drops_images() -> None:
             answer["image_jpeg_base64"] = "AAAA"
         return answer
 
-    keys = {"AI_PROVIDER": "gemini", "AI_KEY": "chave-teste"}.get
-    out = asyncio.run(chat_turn([], "entre no site", lambda n: keys(n) or "", call_tool,
-                                transport=httpx.MockTransport(gemini)))
+    from webpilot_core.ai import AIConfig
+    model = AIConfig("http://nexstudio.test/api/skills/host/v1/model/generate", "tok")
+    out = asyncio.run(chat_turn([], "entre no site", model, call_tool, transport=httpx.MockTransport(gemini)))
     assert calls == ["webpilot_studio_look", "webpilot_studio_act"] and out["reply"] == "Pronto: cliquei em Entrar."
     assert any("inlineData" in p for p in sent[1]["contents"][-1]["parts"])
+    assert sent[1]["contents"][1]["parts"][0]["thoughtSignature"] == "c2ln"  # the model's parts go back unchanged
     assert "AAAA" not in json.dumps(out["history"]) and len(out["trace"]) == 2
-    assert asyncio.run(chat_turn([], "oi", lambda _n: "", call_tool))["reply"].startswith("Falta a sua chave de IA")
+    assert asyncio.run(chat_turn([], "oi", None, call_tool))["reply"].startswith("A IA do nexStudio não está disponível")
 
 
 def test_scrolling_in_a_row_is_one_step() -> None:

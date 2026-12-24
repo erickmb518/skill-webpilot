@@ -236,6 +236,9 @@ class Manifest(ContractModel):
     custom_panels: List[CustomPanel] = Field(default_factory=list, max_length=10)
     user_secrets: List[UserSecret] = Field(default_factory=list, max_length=5,
                                            description="Contract 1.4. Keys each person registers for herself.")
+    platform_model: bool = Field(default=False, description="Contract 1.5. The plugin asks nexStudio to run AI models "
+                                 "with the platform's own credentials (headers X-Model-Url and X-Model-Token on calls "
+                                 "made for a person); the cost goes to the company, under the skill.")
 
     @model_validator(mode="after")
     def _references(self) -> "Manifest":

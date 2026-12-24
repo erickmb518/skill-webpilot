@@ -43,6 +43,11 @@ HEADER_HOST_TOKEN = "X-Host-Token"
 # Contract 1.4: the person's own keys declared in ``user_secrets``, as base64url of a JSON object {NAME: value}. Sent
 # only on calls made for that person (tools, executions, panels of hosted plugins); never logged nor stored by plugins.
 HEADER_USER_SECRETS = "X-User-Secrets"
+# Contract 1.5: when the manifest declares ``platform_model``, calls made for a person also carry where (full URL) and
+# with which short token (purpose ``skill_model``) the plugin asks nexStudio to run an AI model with the platform's own
+# credentials. The provider key never reaches the plugin.
+HEADER_MODEL_URL = "X-Model-Url"
+HEADER_MODEL_TOKEN = "X-Model-Token"
 
 _SNAKE_RE = re.compile(r"^[a-z][a-z0-9]*(_[a-z0-9]+)*$")
 

@@ -1,7 +1,8 @@
 {
-  "contract_version": "1.4",
+  "contract_version": "1.5",
   "id": "web-pilot",
-  "version": "0.8.0",
+  "version": "0.9.0",
+  "platform_model": true,
   "name": {
     "pt-BR": "Web Pilot",
     "en": "Web Pilot"
@@ -27,30 +28,6 @@
     "changelog": "CHANGELOG.md"
   },
   "user_secrets": [
-    {
-      "name": "AI_PROVIDER",
-      "label": {
-        "pt-BR": "Provedor de IA",
-        "en": "AI Provider"
-      },
-      "description": {
-        "pt-BR": "Qual IA usar em Sugerir Passos, na conversa e no captcha: claude, openai (ChatGPT), grok, mistral, gemini ou vertex. Para outro modelo, provedor:modelo (claude:claude-sonnet-5-5); só o provedor usa o padrão. Vazio, é deduzido da chave quando dá (sk-ant-, sk-, xai-).",
-        "en": "Which AI to use: claude, openai, grok, mistral, gemini or vertex; provider:model for another model."
-      },
-      "required": false
-    },
-    {
-      "name": "AI_KEY",
-      "label": {
-        "pt-BR": "Chave de IA",
-        "en": "AI Key"
-      },
-      "description": {
-        "pt-BR": "Sua chave da IA escolhida. O consumo fica na sua conta; nunca aparece no histórico nem no resultado.",
-        "en": "Your key for the chosen AI; usage is billed to your account."
-      },
-      "required": false
-    },
     {
       "name": "CAPTCHA",
       "label": {

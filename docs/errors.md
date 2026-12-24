@@ -123,34 +123,41 @@ Como corrigir: anote o id da execução e avise quem mantém o plugin.
 Testar Endereço, Inspecionar ou Sugerir Passos recebeu um endereço com `{{params.*}}`.
 Como corrigir: informe um endereço de exemplo, com os parâmetros já preenchidos.
 
-## AI_PROVIDER_UNKNOWN
-Falta o Provedor de IA, ou ele não é um dos conhecidos, e a chave não diz de que serviço é.
-Como corrigir: preencha Provedor de IA com `claude`, `openai` (ChatGPT), `grok`, `mistral`, `gemini` ou `vertex`.
+## AI_NOT_AVAILABLE
+Uma função com IA (Sugerir Passos, conversa, captcha `ia`) rodou sem a IA do nexStudio. Ela só vem nas ações feitas
+por uma pessoa na tela da habilidade ou pelo Coach; execuções e o painel do Estúdio não a recebem.
+Como corrigir: use a função pela tela da habilidade ou pelo Coach; se já está lá, peça ao administrador para
+configurar a IA em Sistema e atualizar a habilidade.
 
-## AI_MODEL_NOT_FOUND
-O provedor não conhece o modelo informado (ou o padrão) para a sua chave.
-Como corrigir: escreva em Provedor de IA `provedor:modelo` com um modelo que a sua conta pode usar
-(ex.: `openai:gpt-5-mini`), conforme a lista no painel do provedor.
+## AI_TOKEN_EXPIRED
+A autorização de IA da ação (5 minutos) venceu antes de a IA responder.
+Como corrigir: repita a ação; cada ação nova traz uma autorização nova.
+
+## AI_NOT_ENABLED
+O nexStudio recusou a IA para esta habilidade: ela não está ativa na empresa ou a versão instalada não declara a IA
+da plataforma.
+Como corrigir: peça ao administrador para ativar e atualizar a habilidade em Habilidades.
 
 ## AI_RATE_LIMITED
-O provedor recusou por limite de pedidos ou de saldo da sua conta.
-Como corrigir: espere um pouco ou confira o saldo da conta no provedor.
+A ação passou do limite de chamadas de IA (40 por ação).
+Como corrigir: repita a ação para ter um limite novo, ou peça algo menor de cada vez.
+
+## AI_TOO_BIG
+A conversa enviada à IA passou do tamanho aceito pelo nexStudio.
+Como corrigir: comece uma conversa nova ou peça com menos páginas de uma vez.
 
 ## AI_REFUSED
-A IA recusou responder a este objetivo.
+A IA recusou o pedido.
 Como corrigir: reescreva o objetivo dizendo só o que abrir, preencher e coletar.
 
-## AI_NOT_CONFIGURED
-Uma função com IA (Sugerir Passos, conversa) foi chamada sem a sua Chave de IA.
-Como corrigir: cadastre Provedor de IA e Chave de IA no botão Minha Chave da habilidade.
-
-## AI_CREDENTIAL_REJECTED
-O provedor escolhido recusou a Chave de IA (inválida, vencida ou sem acesso ao modelo).
-Como corrigir: confira a chave no painel do provedor e troque-a em Minha Chave.
-
 ## AI_UNAVAILABLE
-O serviço de IA não respondeu ou respondeu com erro.
-Como corrigir: tente de novo em instantes.
+A IA do nexStudio não respondeu (falha de rede ou do modelo).
+Como corrigir: tente de novo em instantes; se continuar, avise o administrador (IA em Sistema).
+
+## CAPTCHA_IA_NOT_AVAILABLE
+O passo Resolver Captcha usa o serviço `ia`, mas a IA do nexStudio não vem nas execuções nem no painel do Estúdio.
+Como corrigir: escolha no passo outro serviço (o da empresa, 2Captcha, Anti-Captcha ou DeathByCaptcha) ou cadastre o
+seu em Captcha (Minha Chave).
 
 ## AI_EMPTY_ANSWER
 A IA não devolveu passos aproveitáveis.

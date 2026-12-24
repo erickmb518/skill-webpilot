@@ -31,6 +31,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from app import skill  # noqa: E402
+from dev.platform_sim import PlatformModel  # noqa: E402
+from webpilot_core.ai import AIConfig  # noqa: E402
 from dev.chat import chat_turn  # noqa: E402
 from dev.routines import Routines, RoutineStore  # noqa: E402
 from nexstudio_skill.auth import PURPOSE_PANEL  # noqa: E402
@@ -68,6 +70,7 @@ class Console:
         self.domain = skill.manifest.mcp.domain
         self.artifact_type = skill.manifest.artifact_types[0]
         self.store = RoutineStore(HERE / ".rotinas.json")
+        self.platform = PlatformModel(f"http://127.0.0.1:{PORT}")  # stand-in for nexStudio's AI
         self.routines = Routines(self.store, self.launch, self.wait, lambda: dict(self.panel_secrets))
 
     @staticmethod
@@ -81,7 +84,7 @@ class Console:
     async def _call(self, name: str, arguments: Dict[str, Any], extra: Dict[str, str]) -> Dict[str, Any]:
         if not self.client.skill_id:
             await self.client.fetch_manifest()  # the plugin id is the audience of the call tokens
-        outcome = await self.client.call_tool(name, arguments, extra_headers=extra)
+        outcome = await self.client.call_tool(name, arguments, extra_headers={**self.platform.headers(), **extra})
         if not outcome.ok:
             return {"ok": False, "message": outcome.error or "a ferramenta falhou"}
         return outcome.structured or {"ok": True}
@@ -157,6 +160,7 @@ class Console:
         """The page's keys for the panel (memory only): nexStudio sends the person's keys with each panel request."""
         body = await request.json()
         self.panel_secrets = {k: v for k, v in (body.get("secrets") or {}).items() if isinstance(v, str) and v}
+        self.platform.gemini_key = str(body.get("platform_key") or "").strip()  # never sent to the plugin
         return JSONResponse({"ok": True})
 
     async def plugin_proxy(self, request: Request) -> Response:
@@ -194,8 +198,8 @@ class Console:
                 args = {**args, "steps": artifact["steps"], "params": values}
             return await self._call(name, args, self._secrets_header(secrets))
 
-        return JSONResponse(await chat_turn(body.get("history") or [], str(body.get("message") or ""),
-                                            lambda name: str(secrets.get(name) or ""), call_tool))
+        model = AIConfig(self.platform.url, self.platform.token)
+        return JSONResponse(await chat_turn(body.get("history") or [], str(body.get("message") or ""), model, call_tool))
 
     def app(self) -> Starlette:
         return Starlette(routes=[
@@ -203,6 +207,7 @@ class Console:
             *self.routines.routes(),
             Route("/api/run/{eid}", self.status), Route("/api/run/{eid}/files/{fid}", self.file),
             Route("/api/panel-token", self.panel_token), Route("/api/panel-keys", self.panel_keys, methods=["POST"]), Route("/api/chat", self.chat, methods=["POST"]),
+            Route("/api/model/generate", self.platform.generate, methods=["POST"]),
             Route("/plugin/{path:path}", self.plugin_proxy, methods=["GET", "POST", "OPTIONS"]),
         ])
 

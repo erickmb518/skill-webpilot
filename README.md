@@ -34,7 +34,7 @@ Excluir, Dados formatados e Resposta Completa. O código da rotina não chega à
 Resposta Completa dependem de uma mudança nele (`docs/proposta-webhook.md`). As chaves digitadas ficam só na memória
 do console. Embaixo ficam o painel **Estúdio**
 (a mesma página que o nexStudio mostra, servida pelo plugin e alimentada pelo console como o nexStudio faria) e um
-**chat de teste** que faz o papel do Coach com as ferramentas `webpilot_studio_*` (precisa de uma Chave de IA: Claude, ChatGPT, Grok, Mistral, Gemini ou Vertex AI).
+**chat de teste** que faz o papel do Coach com as ferramentas `webpilot_studio_*` (no nexStudio usa a IA da plataforma; no console, que a simula, cole uma chave do Google AI Studio em IA da Plataforma).
 
 ### Motor Navegador
 
