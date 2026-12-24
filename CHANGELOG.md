@@ -1,5 +1,12 @@
 # Histórico de versões — Web Pilot
 
+## 0.9.2 — 2026-12-24
+
+- **Playwright fixo em 1.65.1**, a versão do servidor de navegador do cluster (cliente e servidor precisam ser da mesma
+  versão; com a 1.66 a conexão seria recusada). Instalado do GitHub, o plugin pede ao operador o segredo
+  `BROWSER_WS_ENDPOINT` (no cluster: `ws://playwright-server.omnichat.svc.cluster.local:3000`), entregue ao nexStudio em
+  `SKILLS_PLUGIN_SECRET__ERICKMB518__SKILL_WEBPILOT__BROWSER_WS_ENDPOINT`.
+
 ## 0.9.1 — 2026-12-24
 
 - **IA do nexStudio também nas execuções e no Estúdio:** com o nexStudio que envia o token de IA nas execuções e nos

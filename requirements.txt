@@ -5,4 +5,4 @@ jsonschema>=4.20
 PyJWT[crypto]>=2.9
 beautifulsoup4>=4.12
 lxml>=5.3
-playwright>=1.49,<2
+playwright==1.65.1  # same version as the browser server of the cluster (playwright-server 1.65.1): client and server must match
