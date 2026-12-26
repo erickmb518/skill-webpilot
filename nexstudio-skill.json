@@ -1,7 +1,7 @@
 {
   "contract_version": "1.7",
   "id": "web-pilot",
-  "version": "0.9.5",
+  "version": "0.9.6",
   "platform_model": true,
   "name": {
     "pt-BR": "Web Pilot",
@@ -374,6 +374,20 @@
                 "description": "Proxy da empresa, com o usuário se ele pedir (http://usuario@proxy:3128); a senha fica em Segredos > Senha do Proxy.",
                 "maxLength": 500
               },
+              "run_on": {
+                "type": "string",
+                "description": "Onde a rotina roda: server (no servidor do Web Pilot) ou browser_extension (no navegador da pessoa, pela extensão Navegação Auxiliada, para sites que precisam da sessão dela).",
+                "enum": [
+                  "server",
+                  "browser_extension"
+                ],
+                "default": "server"
+              },
+              "recorded_with": {
+                "type": "string",
+                "description": "Quem gravou a rotina (informativo; ex.: nex-navigator para a extensão).",
+                "maxLength": 40
+              },
               "ai_model": {
                 "type": "string",
                 "description": "Modelo de IA usado pela rotina (captcha pela IA e sugestão de passos); vazio = o padrão do nexStudio.",
@@ -649,6 +663,32 @@
                   "visible_if": {
                     "source": "artifact.options.captcha_service",
                     "equals": "webhook"
+                  }
+                }
+              ]
+            },
+            {
+              "columns": [
+                {
+                  "width": 6,
+                  "component": "select",
+                  "source": "artifact.options.run_on",
+                  "label": {
+                    "pt-BR": "Onde Roda",
+                    "en": "Onde Roda"
+                  },
+                  "props": {
+                    "options": [
+                      {
+                        "value": "server",
+                        "label": "Servidor"
+                      },
+                      {
+                        "value": "browser_extension",
+                        "label": "Navegador da Pessoa"
+                      }
+                    ],
+                    "help": "Servidor: o Web Pilot abre o site, e a rotina pode ser programada ou chamada pelo Coach. Navegador da Pessoa: a extensão Navegação Auxiliada roda os passos na sua aba, com os seus logins (WhatsApp Web, banco, portal com login); nesse caso o motor precisa ser o navegador e não há Resolver Captcha."
                   }
                 }
               ]

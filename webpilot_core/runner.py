@@ -62,6 +62,15 @@ async def _flush_notes(run: Run, engine: Engine) -> None:
         await run.log(notes.pop(0), level="warning")
 
 
+def _refuse_extension_routine(options: Dict[str, Any]) -> None:
+    """A routine marked to run in the person's browser never opens a page on the server."""
+    if options.get("run_on") == "browser_extension":
+        raise PilotError("RUNS_IN_EXTENSION", "Esta rotina usa a sessão da pessoa e roda pela extensão Navegação "
+                         "Auxiliada.", "Em Onde Roda ela está como Navegador da Pessoa: o servidor do Web Pilot não "
+                         "tem os logins dela.", "Rode a rotina pela extensão Navegação Auxiliada, no navegador da "
+                         "pessoa, ou mude Onde Roda para Servidor se o site abrir sem a sessão dela.")
+
+
 def _ensure_valid(artifact: Dict[str, Any]) -> None:
     errors = [i for i in validate_routine(artifact) if i.severity == "error"]
     if errors:
@@ -88,6 +97,7 @@ async def execute_routine(run: Run, engine_factory: Optional[EngineFactory] = No
     timeout_ms = int(options.get("timeout_ms") or DEFAULT_TIMEOUT_MS)
     engine_kind = artifact.get("engine") or "http"
     try:
+        _refuse_extension_routine(options)
         _ensure_valid(artifact)
         given = (run.input or {}).get("params") or []
         scope = Scope(params=resolve_params(artifact, given))

@@ -1,5 +1,15 @@
 # Histórico de versões — Web Pilot
 
+## 0.9.6 — 2026-12-26
+
+- **Onde Roda** (`options.run_on`): `server` (padrão, como antes) ou `browser_extension`, para rotinas gravadas na
+  extensão Navegação Auxiliada que precisam da sessão da pessoa. O servidor recusa essas rotinas antes de abrir o
+  navegador (`RUNS_IN_EXTENSION`); a validação exige o motor Navegador (`EXTENSION_NEEDS_BROWSER`) e não aceita
+  Resolver Captcha (`NOT_IN_EXTENSION`).
+- `options.recorded_with`: quem gravou a rotina, só informativo.
+- `docs/formato-rotina.md`: o formato da rotina passa a ser contrato. Mudança que quebre rotinas existentes só sai em
+  versão nova, com aviso aqui.
+
 ## 0.9.5 — 2026-12-26
 
 - Contrato 1.7: o Coach mostra três sugestões ao abrir nas telas do Web Pilot (Automatizar Rotina, Montar Login e

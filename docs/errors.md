@@ -93,6 +93,21 @@ Como corrigir: crie os parâmetros (ex.: `usuario` e `senha`) e troque o valor d
 A rotina não passou na validação (o primeiro problema vem na mensagem) ou não tem passos.
 Como corrigir: abra a rotina no editor, corrija os campos apontados e salve de novo.
 
+## RUNS_IN_EXTENSION
+A rotina está com Onde Roda em Navegador da Pessoa: ela usa a sessão da pessoa (logins dela) e roda pela extensão
+Navegação Auxiliada. O servidor recusa antes de abrir qualquer página.
+Como corrigir: rode pela extensão, no navegador da pessoa, ou mude Onde Roda para Servidor se o site abrir sem a
+sessão dela.
+
+## EXTENSION_NEEDS_BROWSER
+Validação: rotina com Onde Roda em Navegador da Pessoa e motor http.
+Como corrigir: escolha o motor Navegador ou mude Onde Roda para Servidor.
+
+## NOT_IN_EXTENSION
+Validação: rotina com Onde Roda em Navegador da Pessoa e um passo Resolver Captcha. A parte secreta do captcha fica em
+Segredos e só chega ao plugin, nunca à extensão.
+Como corrigir: tire o passo e deixe a pessoa digitar o código, ou mude Onde Roda para Servidor.
+
 ## STEP_NEEDS_BROWSER
 O passo (clicar, preencher, capturar tela...) só funciona com o motor Navegador.
 Como corrigir: troque o Motor da rotina para Navegador ou remova o passo.

@@ -14,6 +14,7 @@ from webpilot_core.actions import ACTIONS, MAX_PAGES, MAX_WAIT_MS, NAME_RE, STAT
 from webpilot_core.errors import PilotError
 from webpilot_core.safe_http import normalize_url
 from webpilot_core.captcha import SERVICES as CAPTCHA_SERVICES
+from webpilot_core.routine_settings import EXTENSION_FORBIDDEN_ACTIONS
 from webpilot_core.templating import malformed, references
 
 # Text fields of a step that accept placeholders, and the only ones where a secret may appear.
@@ -125,6 +126,21 @@ def _check_step(step: Dict[str, Any], i: int, engine: str, params: Set[str], sav
             saved.add(str(save_as))
 
 
+def _check_run_on(artifact: Dict[str, Any], engine: str, steps: List[Dict[str, Any]],
+                  issues: List[ValidationIssue]) -> None:
+    """A routine that runs in the person's browser (extension) uses the browser engine and no captcha service."""
+    if (artifact.get("options") or {}).get("run_on") != "browser_extension":
+        return
+    if engine != "browser":
+        issues.append(_issue("engine", "EXTENSION_NEEDS_BROWSER", "a rotina roda no navegador da pessoa, mas o motor "
+                             "é http", "Escolha o motor Navegador ou mude Onde Roda para Servidor."))
+    for i, step in enumerate(steps):
+        if step.get("action") in EXTENSION_FORBIDDEN_ACTIONS:
+            issues.append(_issue(f"steps.{i}.action", "NOT_IN_EXTENSION", "Resolver Captcha não roda no navegador da "
+                                 "pessoa: a chave do serviço fica em Segredos e nunca chega à extensão",
+                                 "Tire o passo e deixe a pessoa digitar o código, ou mude Onde Roda para Servidor."))
+
+
 def validate_routine(artifact: Dict[str, Any]) -> List[ValidationIssue]:
     """
     Validate a routine artifact beyond its JSON Schema.
@@ -156,6 +172,7 @@ def validate_routine(artifact: Dict[str, Any]) -> List[ValidationIssue]:
         _check_step(step, i, engine, params, saved, issues)
         if step.get("action") in LIST_ACTIONS and step.get("save_as"):
             list_vars.add(str(step["save_as"]))
+    _check_run_on(artifact, engine, steps, issues)
     rows_from = (artifact.get("options") or {}).get("rows_from") or ""
     if rows_from and rows_from not in list_vars:
         issues.append(_issue("options.rows_from", "UNKNOWN_VARIABLE", f"'{rows_from}' não é guardado por uma "

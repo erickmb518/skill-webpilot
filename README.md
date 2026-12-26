@@ -64,6 +64,7 @@ BROWSER_WS_ENDPOINT=ws://127.0.0.1:3999/ .venv/bin/python -m pytest -q tests/tes
 | `webpilot_core/safe_http.py`, `http_session.py` | Conferência de endereço público e sessão HTTP (cookies, conexões) |
 | `webpilot_core/engines/browser_guard.py`, `browser_shared.py` | Bloqueio no Navegador e conexão compartilhada |
 | `webpilot_core/proxy.py` | Proxy da empresa (campo Proxy da rotina, senha em Segredos), conferido e sem expor a senha |
+| `docs/formato-rotina.md` | Formato da rotina como contrato (ações, seletores, `{{ }}`, Onde Roda) |
 | `webpilot_core/routine_settings.py` | Junta o captcha e o proxy da rotina com a parte secreta de Segredos |
 | `webpilot_core/studio/` | Estúdio ao vivo: sessão por pessoa, ações gravadas, ferramentas do Coach e rotas do painel |
 | `panels/studio.html` | Página do painel Estúdio (`custom_panel`) |

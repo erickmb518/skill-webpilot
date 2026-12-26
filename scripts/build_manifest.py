@@ -10,7 +10,7 @@ import base64, json, sys
 sys.path.insert(0, ".")
 from webpilot_core.actions import ACTIONS, STATES, MAX_PAGES, MAX_WAIT_MS
 from webpilot_core.ai import MODELS  # noqa: E402
-from webpilot_core.routine_settings import CAPTCHA_SERVICES as ROUTINE_CAPTCHA  # noqa: E402
+from webpilot_core.routine_settings import CAPTCHA_SERVICES as ROUTINE_CAPTCHA, RUN_ON  # noqa: E402
 from webpilot_core.captcha import SERVICES as CAPTCHA_SERVICES  # noqa: E402
 
 def L(pt, en=None):
@@ -76,6 +76,9 @@ artifact_schema = {"type": "object", "additionalProperties": False, "properties"
                              enum=list(ROUTINE_CAPTCHA), default=""),
         "captcha_webhook": s("Endereço público do webhook de captcha da empresa (o token, se houver, fica em Segredos).", maxLength=500),
         "proxy_url": s("Proxy da empresa, com o usuário se ele pedir (http://usuario@proxy:3128); a senha fica em Segredos > Senha do Proxy.", maxLength=500),
+        "run_on": s("Onde a rotina roda: server (no servidor do Web Pilot) ou browser_extension (no navegador da pessoa, pela extensão Navegação Auxiliada, para sites que precisam da sessão dela).",
+                    enum=list(RUN_ON), default="server"),
+        "recorded_with": s("Quem gravou a rotina (informativo; ex.: nex-navigator para a extensão).", maxLength=40),
         "ai_model": s("Modelo de IA usado pela rotina (captcha pela IA e sugestão de passos); vazio = o padrão do nexStudio.",
                       enum=list(MODELS), default="")}}}}
 input_schema = {"type": "object", "additionalProperties": False, "properties": {
@@ -139,6 +142,11 @@ editor = {"rows": [
             {"placeholder": "https://n8n.suaempresa.com.br/webhook/captcha",
              "help": "Endereço público do serviço de captcha da empresa. O token, se houver, vai em Segredos > Chave do Captcha."},
             {"source": "artifact.options.captcha_service", "equals": "webhook"})),
+    row(col(6, "select", "artifact.options.run_on", "Onde Roda",
+            {"options": [{"value": k, "label": v} for k, v in RUN_ON.items()],
+             "help": "Servidor: o Web Pilot abre o site, e a rotina pode ser programada ou chamada pelo Coach. Navegador "
+                     "da Pessoa: a extensão Navegação Auxiliada roda os passos na sua aba, com os seus logins (WhatsApp "
+                     "Web, banco, portal com login); nesse caso o motor precisa ser o navegador e não há Resolver Captcha."})),
     row(col(12, "text", "artifact.options.proxy_url", "Proxy",
             {"placeholder": "http://joao.silva@proxy.suaempresa.com.br:3128",
              "help": "Opcional. Proxy da rede da empresa, com o seu usuário se ele pedir, para sites que só aceitam essa "
@@ -205,7 +213,7 @@ def secret(name, pt, en, dpt, den, url=None):
     return item
 
 manifest = {
-    "contract_version": "1.7", "id": "web-pilot", "version": "0.9.5",
+    "contract_version": "1.7", "id": "web-pilot", "version": "0.9.6",
     "platform_model": True,
     "name": L("Web Pilot"),
     "description": L("Rotinas de navegação e coleta de dados em sites: abrir páginas, preencher, clicar e extrair textos, tabelas e listas.",

@@ -13,6 +13,11 @@ key without a service chosen in the routine is ignored, never parsed (it would e
 """
 from typing import Any, Callable, Dict, Optional
 
+# Where a routine runs (``options.run_on``, docs/formato-rotina.md). ``browser_extension`` routines need the person's
+# own session and run in her tab through the Navegação Auxiliada extension; the server refuses them (RUNS_IN_EXTENSION).
+RUN_ON = {"server": "Servidor", "browser_extension": "Navegador da Pessoa"}
+EXTENSION_FORBIDDEN_ACTIONS = ("solve_captcha",)  # the captcha secret lives in Segredos and never reaches the extension
+
 CAPTCHA_SERVICES: Dict[str, str] = {
     "": "Da Habilidade",
     "webhook": "Empresa (Webhook)",
