@@ -205,7 +205,7 @@ def secret(name, pt, en, dpt, den, url=None):
     return item
 
 manifest = {
-    "contract_version": "1.5", "id": "web-pilot", "version": "0.9.4",
+    "contract_version": "1.7", "id": "web-pilot", "version": "0.9.5",
     "platform_model": True,
     "name": L("Web Pilot"),
     "description": L("Rotinas de navegação e coleta de dados em sites: abrir páginas, preencher, clicar e extrair textos, tabelas e listas.",
@@ -218,6 +218,17 @@ manifest = {
     "user_secrets": [
         secret("CAPTCHA", "Chave do Captcha", "Captcha Key", "Opcional. Só a parte secreta do captcha escolhido no editor da rotina: a chave do 2Captcha ou do Anti-Captcha, usuario:senha do DeathByCaptcha ou o token do webhook da empresa. O serviço e o endereço ficam no campo Captcha do editor. Nunca aparece no histórico nem no resultado.", "Optional. Only the secret part of the captcha chosen in the routine editor: the 2Captcha or Anti-Captcha key, DeathByCaptcha user:password or the company webhook token."),
         secret("WEB_PROXY_PASSWORD", "Senha do Proxy", "Proxy Password", "Opcional. Sua senha no proxy da empresa, como você digita (sem códigos). O endereço e o usuário ficam no campo Proxy do editor da rotina. Nunca aparece no histórico nem no resultado.", "Optional. Your company proxy password, as typed; the address and user go in the Proxy field of the routine editor."),
+    ],
+    "coach_suggestions": [
+        {"label": L("Automatizar Rotina", "Automate Routine"),
+         "prompt": L("Me ajude a automatizar a navegação desta rotina no Estúdio: abra a página inicial, grave os passos comigo e salve no editor.",
+                     "Help me automate this routine's navigation in the Studio: open the start page, record the steps with me and save them to the editor.")},
+        {"label": L("Montar Login", "Build Login"),
+         "prompt": L("Monte o login do site desta rotina usando os parâmetros de usuário e senha e o captcha escolhido no editor, sem pedir dados pessoais na conversa.",
+                     "Build this routine's site login using the user and password parameters and the captcha chosen in the editor, without asking for personal data in the chat.")},
+        {"label": L("Extrair Dados", "Extract Data"),
+         "prompt": L("Abra a página desta rotina no Estúdio e me ajude a escolher e extrair os dados de que preciso: uma tabela, uma lista ou um texto.",
+                     "Open this routine's page in the Studio and help me pick and extract the data I need: a table, a list or a text.")},
     ],
     "custom_panels": [{
         "id": "estudio", "path": "panels/studio.html",

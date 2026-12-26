@@ -1,7 +1,7 @@
 {
-  "contract_version": "1.5",
+  "contract_version": "1.7",
   "id": "web-pilot",
-  "version": "0.9.4",
+  "version": "0.9.5",
   "platform_model": true,
   "name": {
     "pt-BR": "Web Pilot",
@@ -51,6 +51,38 @@
         "en": "Optional. Your company proxy password, as typed; the address and user go in the Proxy field of the routine editor."
       },
       "required": false
+    }
+  ],
+  "coach_suggestions": [
+    {
+      "label": {
+        "pt-BR": "Automatizar Rotina",
+        "en": "Automate Routine"
+      },
+      "prompt": {
+        "pt-BR": "Me ajude a automatizar a navegação desta rotina no Estúdio: abra a página inicial, grave os passos comigo e salve no editor.",
+        "en": "Help me automate this routine's navigation in the Studio: open the start page, record the steps with me and save them to the editor."
+      }
+    },
+    {
+      "label": {
+        "pt-BR": "Montar Login",
+        "en": "Build Login"
+      },
+      "prompt": {
+        "pt-BR": "Monte o login do site desta rotina usando os parâmetros de usuário e senha e o captcha escolhido no editor, sem pedir dados pessoais na conversa.",
+        "en": "Build this routine's site login using the user and password parameters and the captcha chosen in the editor, without asking for personal data in the chat."
+      }
+    },
+    {
+      "label": {
+        "pt-BR": "Extrair Dados",
+        "en": "Extract Data"
+      },
+      "prompt": {
+        "pt-BR": "Abra a página desta rotina no Estúdio e me ajude a escolher e extrair os dados de que preciso: uma tabela, uma lista ou um texto.",
+        "en": "Open this routine's page in the Studio and help me pick and extract the data I need: a table, a list or a text."
+      }
     }
   ],
   "custom_panels": [

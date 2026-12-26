@@ -25,7 +25,8 @@ def test_manifest_actions_match_catalog_and_version_is_in_changelog() -> None:
     assert routine["schema"]["properties"]["steps"]["items"]["properties"]["action"]["enum"] == list(ACTIONS)
     assert f"## {manifest['version']}" in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert {s["name"] for s in manifest["user_secrets"]} == {"CAPTCHA", "WEB_PROXY_PASSWORD"}
-    assert manifest["platform_model"] is True and manifest["contract_version"] == "1.5"
+    assert manifest["platform_model"] is True and manifest["contract_version"] == "1.7"
+    assert [s["label"]["pt-BR"] for s in manifest["coach_suggestions"]] == ["Automatizar Rotina", "Montar Login", "Extrair Dados"]
     assert all(not s["required"] for s in manifest["user_secrets"])
 
 

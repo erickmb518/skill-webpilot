@@ -1,5 +1,10 @@
 # Histórico de versões — Web Pilot
 
+## 0.9.5 — 2026-12-26
+
+- Contrato 1.7: o Coach mostra três sugestões ao abrir nas telas do Web Pilot (Automatizar Rotina, Montar Login e
+  Extrair Dados). Clicar envia o pedido como mensagem da pessoa. Precisa do nexStudio com o contrato 1.7.
+
 ## 0.9.4 — 2026-12-24
 
 - **Captcha e proxy no editor da rotina:** campo Captcha (Da Habilidade, Empresa (Webhook), 2Captcha, Anti-Captcha,
