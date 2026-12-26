@@ -101,9 +101,18 @@ class Console:
         name = name.get("pt-BR", "") if isinstance(name, dict) else str(name or "")
         return JSONResponse({"name": name, "version": skill.manifest.version, "browser": browser})
 
+    @staticmethod
+    def _with_proxy(options: Any, keys: Dict[str, str]) -> Dict[str, Any]:
+        """The console keeps the proxy address in the page (WEB_PROXY); nexStudio keeps it in ``options.proxy_url``."""
+        out = dict(options or {})
+        if not out.get("proxy_url") and str(keys.get("WEB_PROXY") or "").strip():
+            out["proxy_url"] = str(keys["WEB_PROXY"]).strip()
+        return out
+
     async def launch(self, artifact: Dict[str, Any], values: List[Dict[str, str]], keys: Dict[str, str],
                      run_version: str) -> Tuple[bool, str]:
         """Start an execution of ``artifact`` (as nexStudio does); ``(True, execution_id)`` or ``(False, why)``."""
+        artifact = {**artifact, "options": self._with_proxy(artifact.get("options"), keys)}
         execution = self.host.create(self.artifact_type.result_schema)
         headers = {HEADER_HOST_URL: self.host_url, HEADER_HOST_TOKEN: self.host.token(execution.id, RUN_TOKEN_TTL),
                    **self._secrets_header(keys)}
@@ -171,8 +180,14 @@ class Console:
         headers.update(self.platform.headers())  # nexStudio adds the AI to panel requests of a hosted plugin
         client = httpx.AsyncClient(timeout=httpx.Timeout(60, read=None))
         query = f"?{request.url.query}" if request.url.query else ""  # live?after=N must reach the plugin
+        content = await request.body()
+        if request.method == "POST" and request.path_params["path"].endswith("/open") and content:
+            data = json.loads(content)
+            data["options"] = self._with_proxy(data.get("options"), self.panel_secrets)
+            content = json.dumps(data).encode("utf-8")
+            headers.pop("content-length", None)
         upstream = client.build_request(request.method, f"{self.plugin_url}/{request.path_params['path']}{query}",
-                                        headers=headers, content=await request.body())
+                                        headers=headers, content=content)
         res = await client.send(upstream, stream=True)
         keep = {k: v for k, v in res.headers.items() if k.lower() in ("content-type", "cache-control",
                 "x-studio-version", "referrer-policy") or k.lower().startswith("access-control-")}
@@ -197,6 +212,8 @@ class Console:
         async def call_tool(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
             if name == "webpilot_studio_open" and args.get("replay_steps", True) and artifact.get("steps"):
                 args = {**args, "steps": artifact["steps"], "params": values}
+            if name == "webpilot_studio_open":
+                args = {**args, "options": self._with_proxy(args.get("options") or artifact.get("options"), secrets)}
             return await self._call(name, args, self._secrets_header(secrets))
 
         model = AIConfig(self.platform.url, self.platform.token)
